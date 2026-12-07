@@ -41,12 +41,15 @@ try{
   await tab('Conflicts').click();
   await wait(page.getByText('The app must not include login.',{exact:true}));
   await tab('Decisions').click();
+  await wait(page.getByRole('region',{name:'Review results'}).getByLabel('Decision ledger'));
+  await wait(page.getByText('critical priority',{exact:true}).first());
   await wait(page.getByLabel('missingDecisions 1',{exact:true}));
   await tab('Client questions').click();
   await wait(page.getByLabel('clientQuestions 1',{exact:true}));
   await page.getByRole('button',{name:'Copy questions',exact:true}).click();
   assert.ok((await page.evaluate(()=>navigator.clipboard.readText())).length>0);
   await tab('Deliverables').click();
+  await wait(page.getByRole('heading',{name:'Acceptance checks Proposed'}));
   await page.getByLabel('Mark deliverable 1 complete').check();
   await page.getByLabel('deliverables 1',{exact:true}).fill('Reviewed contact form deliverable');
   await page.getByRole('button',{name:'Copy brief',exact:true}).click();
@@ -76,6 +79,15 @@ try{
   await wait(page.getByRole('heading',{name:'Project brief',exact:true}));
   assert.equal(await page.getByLabel('Original client request').inputValue(),input);
   await noOverflow(page);
+  for(const width of [1024,768,360]){
+    await page.setViewportSize({width,height:900});
+    await noOverflow(page);
+    await wait(page.getByRole('navigation',{name:'Review sections'}));
+  }
+  await page.setViewportSize({width:1440,height:960});
+  await page.getByRole('button',{name:'Open decisions summary'}).click();
+  await wait(page.getByLabel('Decision ledger'));
+  await page.screenshot({path:'test-results/decision-ledger-desktop.png',fullPage:true});
   const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const m=await mobile.newPage();
   m.on('pageerror',e=>errors.push(e.message));
@@ -91,6 +103,9 @@ try{
   assert.equal(await m.getByRole('region',{name:'Source evidence'}).locator('mark').textContent(),'We need a dashboard.');
   await noOverflow(m);
   await m.screenshot({path:'test-results/workspace-mobile.png',fullPage:true});
+  await m.getByRole('button',{name:'Open decisions summary'}).click();
+  await wait(m.getByLabel('Decision ledger'));
+  await noOverflow(m);
   await mobile.close();
   assert.deepEqual(errors,[]);
   console.log('BROWSER ACCEPTANCE PASSED: landing, generation, evidence, conflicts, decisions, questions, edit, checklist, copy, download, stale-output guard, clarification, navigation and mobile.');
