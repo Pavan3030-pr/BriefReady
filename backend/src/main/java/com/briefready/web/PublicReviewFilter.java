@@ -1,0 +1,91 @@
+package com.briefready.web;
+
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/** Bounded public API; no client text or raw addresses are persisted or logged. */
+@Component
+public class PublicReviewFilter extends OncePerRequestFilter {
+    static final int MAX_BODY=128*1024;
+    private final WindowLimiter limiter;
+    private final boolean trustForwarded;
+    public PublicReviewFilter(@Value("${briefready.request-limit:60}") int limit,
+                              @Value("${briefready.trust-forwarded:false}") boolean trustForwarded){
+        this.limiter=new WindowLimiter(Math.max(1,limit),4096,Clock.systemUTC());
+        this.trustForwarded=trustForwarded;
+    }
+    @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)
+        throws ServletException,IOException {
+        res.setHeader("X-Content-Type-Options","nosniff");
+        res.setHeader("X-Frame-Options","DENY");
+        res.setHeader("Referrer-Policy","no-referrer");
+        res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
+        res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+        if(req.getRequestURI().startsWith("/api/"))res.setHeader("Cache-Control","no-store");
+        if(!"/api/v1/briefs".equals(req.getRequestURI())||!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
+        String fetchSite=req.getHeader("Sec-Fetch-Site");
+        if("cross-site".equalsIgnoreCase(fetchSite)){reject(res,403,"Cross-site review requests are not accepted.");return;}
+        String contentType=req.getContentType();
+        if(contentType==null||!contentType.split(";",2)[0].trim().equalsIgnoreCase("application/json")){
+            reject(res,415,"Send the request as application/json.");return;
+        }
+        if(req.getContentLengthLong()>MAX_BODY){reject(res,413,"Request body is too large.");return;}
+        String client=req.getRemoteAddr();
+        if(trustForwarded){
+            // Only enable behind a trusted ingress that overwrites X-Forwarded-For.
+            String header=req.getHeader("X-Forwarded-For");
+            if(header!=null&&!header.isBlank()&&header.length()<512)client=header.split(",")[0].trim();
+        }
+        if(!limiter.allow(client)){res.setHeader("Retry-After","60");reject(res,429,"Too many reviews. Please retry in a minute.");return;}
+        byte[] body=req.getInputStream().readNBytes(MAX_BODY+1);
+        if(body.length>MAX_BODY){reject(res,413,"Request body is too large.");return;}
+        chain.doFilter(new CachedBody(req,body),res);
+    }
+    private static void reject(HttpServletResponse response,int status,String message)throws IOException{
+        response.setStatus(status);response.setContentType("application/json");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.getWriter().write("{\"error\":\""+message+"\"}");
+    }
+    static final class WindowLimiter{
+        private record Window(long minute,int count){}
+        private final int limit,capacity;private final Clock clock;
+        private final Map<String,Window> clients=new LinkedHashMap<>();
+        WindowLimiter(int limit,int capacity,Clock clock){this.limit=limit;this.capacity=capacity;this.clock=clock;}
+        synchronized boolean allow(String client){
+            long minute=clock.millis()/60000;
+            Window previous=clients.get(client);
+            if(previous==null||previous.minute()!=minute){
+                if(clients.size()>=capacity){clients.entrySet().removeIf(e->e.getValue().minute()!=minute);}
+                if(!clients.containsKey(client)&&clients.size()>=capacity)return false;
+                clients.put(client,new Window(minute,1));return true;
+            }
+            if(previous.count()>=limit)return false;
+            clients.put(client,new Window(minute,previous.count()+1));return true;
+        }
+    }
+    private static final class CachedBody extends HttpServletRequestWrapper{
+        private final byte[] bytes;
+        CachedBody(HttpServletRequest request,byte[] bytes){super(request);this.bytes=bytes;}
+        @Override public int getContentLength(){return bytes.length;}
+        @Override public long getContentLengthLong(){return bytes.length;}
+        @Override public ServletInputStream getInputStream(){
+            var in=new ByteArrayInputStream(bytes);
+            return new ServletInputStream(){
+                @Override public int read(){return in.read();}
+                @Override public int read(byte[] b,int off,int len){return in.read(b,off,len);}
+                @Override public boolean isFinished(){return in.available()==0;}
+                @Override public boolean isReady(){return true;}
+                @Override public void setReadListener(ReadListener listener){throw new UnsupportedOperationException("Synchronous request only");}
+            };
+        }
+        @Override public BufferedReader getReader(){return new BufferedReader(new InputStreamReader(getInputStream(),StandardCharsets.UTF_8));}
+    }
+}

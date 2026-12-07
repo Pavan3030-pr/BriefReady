@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: briefready
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        value: openrouter/free
+      - key: BRIEFREADY_REQUEST_LIMIT
+        value: 60
