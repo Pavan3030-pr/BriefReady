@@ -1,0 +1,8 @@
+*{box-sizing:border-box} :root{font-family:Inter,system-ui,-apple-system,sans-serif;color:#25262b;background:#f3f2ef} body{margin:0}
+header{display:flex;align-items:center;gap:20px;padding:16px 24px;border-bottom:1px solid #dfdeda;background:#faf9f7} header span,.subtle,small{color:#66656b}
+main{max-width:1280px;margin:auto;padding:32px 24px} h1{font-size:24px;letter-spacing:-.025em;margin:0 0 8px}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}.pane{display:flex;flex-direction:column;gap:12px;background:#faf9f7;border:1px solid #dfdeda;border-radius:6px;padding:16px;min-width:0}
+label{font-size:14px;font-weight:600}textarea{min-height:340px;resize:vertical;width:100%;font:inherit;font-size:14px;line-height:1.6;padding:12px;color:inherit;background:#fdfcfb;border:1px solid #dfdeda;border-radius:4px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}button{font:inherit;font-size:14px;font-weight:600;background:#6355a5;color:white;border:0;border-radius:5px;padding:9px 13px;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:2px solid #6355a5;outline-offset:2px}.error{color:#9b2525}
+@media(max-width:760px){.panes{grid-template-columns:1fr}main{padding:24px 16px}textarea{min-height:240px}}
