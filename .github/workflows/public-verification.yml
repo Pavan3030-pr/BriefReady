@@ -1,0 +1,39 @@
+name: Verify public deployment
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-verification.yml'
+      - 'scripts/verify_deployment.py'
+  workflow_dispatch:
+    inputs:
+      require_live_ai:
+        description: Require live OpenRouter response (configure backend key first)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  public-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify anonymous HTTPS deployment
+        env:
+          BRIEFREADY_URL: https://briefready-9t5f.onrender.com
+          REQUIRE_LIVE_AI: ${{ inputs.require_live_ai }}
+        run: |
+          set -eu
+          for attempt in 1 2 3; do
+            if python3 scripts/verify_deployment.py "$BRIEFREADY_URL"; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 10
+          done
+          if [ "$REQUIRE_LIVE_AI" = "true" ]; then
+            python3 scripts/verify_deployment.py "$BRIEFREADY_URL" --live-ai
+          else
+            echo "Live AI not requested; this run certifies only anonymous deployment and rule-based mode."
+          fi
