@@ -7,7 +7,7 @@ Java 21 / Spring Boot, React / TypeScript, versioned REST API and CI. No databas
 - EvidenceLock: server-owned exact excerpts and UTF-16 offsets into original request or clarification. AI labels only known excerpt IDs; invalid results fall back. Evidence proves origin, not semantic correctness.
 - ScopeConflict: deterministic opposite-modal clauses and AI-proposed conflict pairs are flagged for human review; conflicting excerpts cannot enter confirmed deliverables.
 - DecisionGate: unresolved ambiguity, conflict and decision prompts block readiness. Even apparently complete briefs require human review.
-- Confirmed-only deliverables, client questions, editable/copyable draft and clarification reanalysis. Rule-based extraction is conservative; it cannot detect every ambiguity or contradiction. Prior vague excerpts remain reviewable; explicit clarifications do not silently override original statements.
+- Confirmed-only deliverables, client questions, editable/copyable draft and clarification reanalysis. Rule-based extraction is conservative; it cannot detect every ambiguity or contradiction. Prior vague excerpts remain reviewable unless explicitly linked by a human to a clear clarification excerpt. Both source excerpts are preserved; conflicts cannot be dismissed through this link.
 
 ## Local development
 Java 21, Maven 3.9+, Node 22.12+ and npm.
@@ -33,7 +33,7 @@ Open http://localhost:8080. PORT overrides the server port. Build frontend befor
 
 ## API
 GET /api/v1/health — status and whether AI is configured (not a live provider check).
-POST /api/v1/briefs with {"request":"Client request text","clarification":"optional client answers","allowExternalAi":false}. Request nonblank max 12000 chars; clarification max 6000 chars. Response contains original request, clarification, confirmed requirements, ambiguities, missing decisions, deliverables, deliverable evidence, questions, conflicts, decision gate, generation mode and note. Invalid JSON/input returns 400. No server-side request persistence. No claim of final approval or production security.
+POST /api/v1/briefs with {"request":"Client request text","clarification":"optional client answers","allowExternalAi":false}. Request nonblank max 12000 chars; clarification max 6000 chars. Response contains original request, clarification, confirmed requirements, ambiguities, missing decisions, deliverables, deliverable evidence, questions, conflicts, decision gate, generation mode and note. Optional resolutions: [{"requestStart":0,"clarificationStart":0}] links original ambiguous excerpts to explicit clarification excerpts by UTF-16 offsets after human review. Unusable links remain unresolved. The API reports resolvedAmbiguities. Invalid JSON/input returns 400. No server-side request persistence. No claim of final approval or production security.
 
 ## Next
 M3: original professional light-theme landing page and review workspace with evidence highlighting, structured editable sections and clarification controls. M4: security, browser tests, live AI and public deployment verification.

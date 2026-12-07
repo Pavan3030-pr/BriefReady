@@ -53,4 +53,36 @@ class ReviewEngineTest {
         assertTrue(draft.missingDecisions().contains("Budget and commercial limits"));
         assertTrue(draft.missingDecisions().contains("Delivery date and milestones"));
     }
+    @Test void explicitHumanResolutionRetiresAmbiguity(){
+        var draft=service.generate(new BriefRequest("Make it modern.","The app must include a contact form.",false,
+            java.util.List.of(new BriefRequest.Resolution(0,0))));
+        assertTrue(draft.ambiguities().isEmpty());
+        assertEquals(1,draft.resolvedAmbiguities().size());
+        assertEquals("Make it modern.",draft.resolvedAmbiguities().getFirst().original().quote());
+        assertEquals("The app must include a contact form.",draft.resolvedAmbiguities().getFirst().answer().quote());
+        assertTrue(draft.clientQuestions().stream().noneMatch(q->q.contains("Make it modern.")));
+    }
+    @Test void vagueAnswerCannotRetireAmbiguity(){
+        var draft=service.generate(new BriefRequest("Make it modern.","Maybe something nice.",false,
+            java.util.List.of(new BriefRequest.Resolution(0,0))));
+        assertTrue(draft.resolvedAmbiguities().isEmpty());
+        assertEquals(2,draft.ambiguities().size());
+    }
+    @Test void linkedAnswerCannotDismissConflict(){
+        var draft=service.generate(new BriefRequest("The app must include login. The app must not include login.",
+            "The app must include a contact form.",false,java.util.List.of(new BriefRequest.Resolution(0,0))));
+        assertEquals(1,draft.conflicts().size());
+        assertTrue(draft.resolvedAmbiguities().isEmpty());
+    }
+    @Test void directClientNeedProducesDeliverable(){
+        var draft=service.generate(new BriefRequest("We need a dashboard.",null,false));
+        assertEquals(java.util.List.of("We need a dashboard."),draft.deliverables());
+    }
+    @Test void explicitDecisionsPermitHumanReview(){
+        var draft=service.generate(new BriefRequest("The app must include a contact form.\nDeadline: 2026-12-10\nBudget: 5000 INR\nAcceptance criteria: form submits successfully\nApprover: Product owner",null,false));
+        assertTrue(draft.missingDecisions().isEmpty());
+        assertTrue(draft.ambiguities().isEmpty());
+        assertEquals("HUMAN_REVIEW",draft.decisionGate().status());
+        assertEquals(1,draft.deliverables().size());
+    }
 }

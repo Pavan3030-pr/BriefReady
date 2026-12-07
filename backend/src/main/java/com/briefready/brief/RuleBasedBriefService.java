@@ -5,11 +5,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class RuleBasedBriefService {
     private static final Pattern VAGUE=Pattern.compile("\\b(asap|soon|modern|nice|simple|fast|easy|flexible|affordable|etc|maybe|similar|best|quickly|scalable|secure|professional|reasonable|intuitive|somehow|approximately)\\b",Pattern.CASE_INSENSITIVE);
-    private static final Pattern EXPLICIT=Pattern.compile("\\b(must|shall|required|needs? to|we need|we want|please (?:build|create|add|include|deliver|provide))\\b",Pattern.CASE_INSENSITIVE);
+    private static final Pattern EXPLICIT=Pattern.compile("\\b(must|shall|required|needs? to|we need|we want|i need|i want|please (?:build|create|add|include|deliver|provide))\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern UNCERTAIN=Pattern.compile("\\b(unless|except|if|either|or|might|could|should|optional|would|whether|depending)\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern OUTPUT=Pattern.compile("\\b(include|build|create|develop|implement|provide|deliver|add|support|feature|enable|have|contain)\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern NEGATIVE=Pattern.compile("\\b(not|never|without|no|exclude|prohibit)\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern CONFLICT=Pattern.compile("^(.+?)\\s+(must|shall)\\s+(not\\s+)?(.+?)[.!]?$",Pattern.CASE_INSENSITIVE);
+    private static final Pattern DIRECT_OUTPUT=Pattern.compile("\\b(?:we|i) (?:need|want) (?:a|an|the)\\s+\\S+",Pattern.CASE_INSENSITIVE);
+    private static final Pattern DECISION_LINE=Pattern.compile("(?i)^(?:deadline|delivery date|due date|budget|approved cost|acceptance criteria|approver|approved by|sign-off by)\\s*(?:is|are|:|=|of|on)\\s*.+");
     private final AiReviewClient ai;
     public RuleBasedBriefService(AiReviewClient ai){this.ai=ai;}
     boolean aiConfigured(){return ai.configured();}
@@ -47,10 +49,10 @@ public class RuleBasedBriefService {
             String q=s.quote();
             boolean ambiguous=VAGUE.matcher(q).find()||UNCERTAIN.matcher(q).find()||q.contains("?");
             var label=review.map(r->r.labels().get(s.id())).orElse(null);
-            boolean clear=!ambiguous&&!blocked.contains(s.id())&&(label!=null?label.clear():EXPLICIT.matcher(q).find());
+            boolean clear=!ambiguous&&!blocked.contains(s.id())&&(DECISION_LINE.matcher(q).matches()||(label!=null?label.clear():EXPLICIT.matcher(q).find()));
             if(clear){
                 confirmed.add(s.evidence(q));
-                boolean output=label!=null?label.deliverable():OUTPUT.matcher(q).find();
+                boolean output=!DECISION_LINE.matcher(q).matches()&&(label!=null?label.deliverable():OUTPUT.matcher(q).find()||DIRECT_OUTPUT.matcher(q).find());
                 if(output&&!NEGATIVE.matcher(q).find())deliverables.putIfAbsent(q,s.evidence(q));
             } else {
                 String reason=blocked.contains(s.id())?"Potential conflict — resolve before confirming."
@@ -72,6 +74,24 @@ public class RuleBasedBriefService {
             "(?i)\\bacceptance criteria\\s*(?:is|are|:)\\s*[^\\n.!?]{8,}",missing,questions);
         decision(combined,"Final approver","Who approves the finished deliverables?",
             "(?i)\\b(?:approver|approved by|sign-off by)\\s*(?:is|:)?\\s*[a-z][a-z .'-]{2,}",missing,questions);
+        // A human explicitly links an original ambiguity to a clear answer. Preserve both excerpts.
+        var resolved=new ArrayList<BriefDraft.ResolvedAmbiguity>();
+        var answers=new HashMap<Integer,BriefDraft.EvidenceItem>();
+        for(var item:confirmed)if(item.source().equals("CLARIFICATION"))answers.put(item.start(),item);
+        var conflictStarts=new HashSet<Integer>();
+        for(var id:blocked){var segment=segments.get(id);if(segment.source().equals("REQUEST"))conflictStarts.add(segment.start());}
+        if(input.resolutions()!=null)for(var link:input.resolutions()){
+            if(link==null)continue;
+            var answer=answers.get(link.clarificationStart());
+            if(answer==null||conflictStarts.contains(link.requestStart()))continue;
+            var candidate=unclear.stream().filter(i->i.source().equals("REQUEST")&&i.start()==link.requestStart()).findFirst();
+            if(candidate.isPresent()){
+                var item=candidate.get();
+                unclear.remove(item);
+                questions.remove("What exactly should be agreed for: "+item.quote());
+                resolved.add(new BriefDraft.ResolvedAmbiguity(item,answer));
+            }
+        }
         int unresolved=unclear.size()+missing.size()+conflicts.size();
         var gate=new BriefDraft.DecisionGate(unresolved==0&&!confirmed.isEmpty()?"HUMAN_REVIEW":"NEEDS_CLARIFICATION",unresolved,
             "This is a draft, not authorization to start work. A person must verify all requirements, evidence and decisions.");
@@ -80,7 +100,7 @@ public class RuleBasedBriefService {
             :"Local rule-based draft; no external AI request was sent.";
         return new BriefDraft(original,List.copyOf(confirmed),List.copyOf(unclear),List.copyOf(missing),
             List.copyOf(deliverables.keySet()),List.copyOf(questions),review.isPresent()?"AI_ASSISTED":"RULE_BASED_DRAFT",
-            clarification,List.copyOf(conflicts),gate,note,List.copyOf(deliverables.values()));
+            clarification,List.copyOf(conflicts),gate,note,List.copyOf(deliverables.values()),List.copyOf(resolved));
     }
     private static void decision(String source,String label,String question,String pattern,List<String> missing,Set<String> questions){
         // Even when a value is present, treat ambiguous or conditional decision excerpts as unresolved.

@@ -1,7 +1,8 @@
 export type EvidenceItem={text:string;quote:string;source:'REQUEST'|'CLARIFICATION';start:number;end:number};
-export type BriefDraft={originalRequest:string;clarification:string;confirmedRequirements:EvidenceItem[];ambiguities:EvidenceItem[];missingDecisions:string[];deliverables:string[];deliverableEvidence:EvidenceItem[];clientQuestions:string[];conflicts:{question:string;first:EvidenceItem;second:EvidenceItem}[];decisionGate:{status:string;unresolved:number;explanation:string};generationNote:string;mode:'RULE_BASED_DRAFT'|'AI_ASSISTED'};
-export async function generateBrief(request:string,clarification='',allowExternalAi=false):Promise<BriefDraft>{
-  const response=await fetch('/api/v1/briefs',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({request,clarification,allowExternalAi}),signal:AbortSignal.timeout(25000)});
+export type Resolution={requestStart:number;clarificationStart:number};
+export type BriefDraft={originalRequest:string;clarification:string;confirmedRequirements:EvidenceItem[];ambiguities:EvidenceItem[];missingDecisions:string[];deliverables:string[];deliverableEvidence:EvidenceItem[];clientQuestions:string[];conflicts:{question:string;first:EvidenceItem;second:EvidenceItem}[];decisionGate:{status:string;unresolved:number;explanation:string};generationNote:string;resolvedAmbiguities:{original:EvidenceItem;answer:EvidenceItem}[];mode:'RULE_BASED_DRAFT'|'AI_ASSISTED'};
+export async function generateBrief(request:string,clarification='',allowExternalAi=false,resolutions:Resolution[]=[]):Promise<BriefDraft>{
+  const response=await fetch('/api/v1/briefs',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({request,clarification,allowExternalAi,resolutions}),signal:AbortSignal.timeout(25000)});
   if(!response.ok)throw new Error(response.status===400?'Enter a valid request (1–12,000 characters) and clarification (up to 6,000).':'The review service is unavailable. Please retry.');
   return response.json() as Promise<BriefDraft>;
 }
