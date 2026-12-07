@@ -26,6 +26,11 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run build
+      - name: Install browser test runner
+        working-directory: frontend
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+          npx playwright install --with-deps chromium
       - name: Test and package
         run: |
           mkdir -p backend/target/classes/static
