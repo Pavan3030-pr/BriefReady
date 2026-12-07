@@ -45,3 +45,6 @@ Public hosting and live external AI are not verified until a deployment URL and 
 
 ### Deployment verification
 The CI container job builds and launches the production image as a non-root user. Run `python3 scripts/verify_deployment.py https://YOUR-PUBLIC-HOST` to verify the public service anonymously. Add `--live-ai` only after the backend key is securely configured; it sends synthetic test data and fails if the service falls back instead of returning a live AI-assisted response. Do not submit until the public URL is confirmed working and tested in an incognito browser.
+
+## Competitive review upgrades
+AI-assisted mode uses two independently prompted classification passes on the same evidence; only agreed positive labels can become confirmed candidates. Any failed pass uses conservative fallback. Model agreement is not independent human verification. DecisionGate now records priority, impact, status, source excerpts and question for commercial, schedule, acceptance, approval and explicit dependency decisions. Acceptance checks are proposed and source-linked, not falsely represented as client-approved tests. Reviewer edits stay outside confirmed export. The approach is bounded to the existing stateless service and free-tier Groq account.

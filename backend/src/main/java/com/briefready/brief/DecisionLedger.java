@@ -1,0 +1,65 @@
+package com.briefready.brief;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.regex.Pattern;
+
+final class DecisionLedger {
+    private record Definition(String key,String title,String priority,String impact,String question,Pattern topic,Pattern value){}
+    private static final List<Definition> DEFINITIONS=List.of(
+        new Definition("schedule","Delivery date and milestones","CRITICAL","Delivery planning and commitments depend on an agreed date.","What is the agreed delivery date and milestone schedule?",
+            Pattern.compile("(?i)\\b(?:deadline|delivery date|due date|deliver by)\\b"),
+            Pattern.compile("(?i)\\b(?:deadline|delivery date|due date|deliver by)\\s*(?:is|:|=|on)?\\s*(\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\\w*\\s+\\d{4})\\b")),
+        new Definition("budget","Budget and commercial limits","CRITICAL","Commercial scope and feasibility cannot be agreed without a budget.","What is the approved budget and currency?",
+            Pattern.compile("(?i)\\b(?:budget|approved cost)\\b"),
+            Pattern.compile("(?i)\\b(?:budget|approved cost)\\s*(?:is|:|=|of)?\\s*(?:(?:₹|\\$|€|£|INR\\s*|USD\\s*|EUR\\s*|GBP\\s*)\\d[\\d,.]*|\\d[\\d,.]*\\s*(?:INR|USD|EUR|GBP|rupees))\\b")),
+        new Definition("acceptance","Acceptance criteria","HIGH","Without an agreed acceptance condition, delivery cannot be objectively reviewed.","What measurable conditions define acceptance?",
+            Pattern.compile("(?i)\\bacceptance criteria\\b"),
+            Pattern.compile("(?i)\\bacceptance criteria\\s*(?:is|are|:)\\s*[^\\n.!?]{8,}")),
+        new Definition("approver","Final approver","HIGH","The person responsible for sign-off must be known.","Who approves the finished deliverables?",
+            Pattern.compile("(?i)\\b(?:approver|approved by|sign-off by)\\b"),
+            Pattern.compile("(?i)\\b(?:approver|approved by|sign-off by)\\s*(?:is|:)?\\s*[a-z][a-z .'-]{2,}"))
+    );
+    private static final Pattern NON_COMMITMENT=Pattern.compile("(?i)\\b(?:not|never|none|unknown|tbd|pending|undecided|unconfirmed|maybe|tentative|proposed|estimate|to be decided|to be confirmed|not sure|nobody)\\b|\\?");
+    private static final Pattern DEPENDENCY=Pattern.compile("(?i)\\b(?:depends on|dependent on|blocked by|prerequisite|requires .{1,100} before|cannot .{1,100} until)\\b");
+    static List<BriefDraft.DecisionItem> build(List<BriefDraft.EvidenceItem> confirmed,List<BriefDraft.EvidenceItem> unclear,List<BriefDraft.Conflict> conflicts,List<SourceEvidence.Segment> segments){
+        var items=new ArrayList<BriefDraft.DecisionItem>();
+        for(var d:DEFINITIONS){
+            var conflict=conflicts.stream().filter(c->d.topic().matcher(c.first().quote()).find()&&d.topic().matcher(c.second().quote()).find()).findFirst();
+            var known=confirmed.stream().filter(i->matches(d,i.quote())).toList();
+            var uncertain=unclear.stream().filter(i->d.topic().matcher(i.quote()).find()).toList();
+            if(conflict.isPresent()){
+                var c=conflict.get();
+                items.add(new BriefDraft.DecisionItem(d.key(),d.title(),"CONFLICT",d.priority(),d.impact(),d.question(),List.of(c.first(),c.second())));
+            }else if(!known.isEmpty()&&uncertain.isEmpty()){
+                items.add(new BriefDraft.DecisionItem(d.key(),d.title(),"RECORDED",d.priority(),d.impact(),d.question(),known));
+            }else{
+                var evidence=new ArrayList<BriefDraft.EvidenceItem>(known);evidence.addAll(uncertain);
+                items.add(new BriefDraft.DecisionItem(d.key(),d.title(),"OPEN",d.priority(),d.impact(),d.question(),List.copyOf(evidence)));
+            }
+        }
+        for(var s:segments)if(DEPENDENCY.matcher(s.quote()).find()){
+            items.add(new BriefDraft.DecisionItem("dependency-"+s.source()+"-"+s.start(),"Delivery dependency","OPEN","HIGH",
+                "A prerequisite may block sequencing or delivery.","Who owns this dependency, and when will it be satisfied?",List.of(s.evidence(s.quote()))));
+        }
+        return List.copyOf(items);
+    }
+    static boolean matches(Definition d,String quote){
+        if(NON_COMMITMENT.matcher(quote).find())return false;
+        var m=d.value().matcher(quote);
+        if(!m.find())return false;
+        if(d.key().equals("schedule")&&m.group(1).matches("\\d{4}-\\d{2}-\\d{2}")){
+            try{LocalDate.parse(m.group(1));}catch(java.time.DateTimeException ex){return false;}
+        }
+        return true;
+    }
+    static boolean validDecision(String quote){
+        return DEFINITIONS.stream().anyMatch(d->matches(d,quote));
+    }
+    static List<BriefDraft.AcceptanceItem> acceptance(List<BriefDraft.EvidenceItem> deliverables,List<BriefDraft.EvidenceItem> confirmed){
+        var explicit=confirmed.stream().filter(i->matches(DEFINITIONS.get(2),i.quote())).toList();
+        // A global criterion is deliberately not attached to an individual feature without client evidence.
+        return deliverables.stream().map(d->new BriefDraft.AcceptanceItem(d,"REVIEW_REQUIRED",
+            "Verify the requested output against the exact source and obtain a client-approved measurable acceptance criterion.",
+            explicit.isEmpty()?"No explicit project-wide criterion identified.":"Project-wide criteria exist; applicability to this output requires client review.")).toList();
+    }
+}
