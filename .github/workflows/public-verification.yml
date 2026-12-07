@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       require_live_ai:
-        description: Require live OpenRouter response (configure backend key first)
+        description: Require live Groq response (configure backend key first)
         type: boolean
         default: true
 permissions:

@@ -5,9 +5,9 @@ services:
     plan: free
     healthCheckPath: /api/v1/health
     envVars:
-      - key: OPENROUTER_API_KEY
+      - key: GROQ_API_KEY
         sync: false
-      - key: OPENROUTER_MODEL
-        value: openrouter/free
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
       - key: BRIEFREADY_REQUEST_LIMIT
         value: 60

@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class ReviewEngineTest {
     private final ObjectMapper json=new ObjectMapper();
-    private final RuleBasedBriefService service=new RuleBasedBriefService(new AiReviewClient(json,"","openrouter/free"));
+    private final RuleBasedBriefService service=new RuleBasedBriefService(new AiReviewClient(json,"","openai/gpt-oss-120b"));
     @Test void evidenceOffsetsAndDeliverable(){
         String original="  The site must include a contact form.\nMake it modern.";
         var draft=service.generate(new BriefRequest(original,null,false));
@@ -34,7 +34,7 @@ class ReviewEngineTest {
         assertEquals("RULE_BASED_DRAFT",draft.mode());
         assertTrue(draft.generationNote().contains("unavailable"));
     }
-    @Test void paidModelNotConfigured(){assertFalse(new AiReviewClient(json,"test","paid/model").configured());}
+    @Test void unsupportedModelNotConfigured(){assertFalse(new AiReviewClient(json,"test","paid/model").configured());}
     @Test void rejectsUnknownAndDuplicateEvidenceIds() throws Exception {
         assertThrows(IllegalArgumentException.class,()->AiReviewClient.parse(json.readTree("{\"labels\":[{\"id\":9,\"clear\":true,\"deliverable\":true}],\"conflicts\":[]}"),1));
         assertThrows(IllegalArgumentException.class,()->AiReviewClient.parse(json.readTree("{\"labels\":[{\"id\":0,\"clear\":true,\"deliverable\":true},{\"id\":0,\"clear\":true,\"deliverable\":true}],\"conflicts\":[]}"),2));
@@ -84,5 +84,17 @@ class ReviewEngineTest {
         assertTrue(draft.ambiguities().isEmpty());
         assertEquals("HUMAN_REVIEW",draft.decisionGate().status());
         assertEquals(1,draft.deliverables().size());
+    }
+    @Test void groqSupportedModelConfigured(){
+        assertTrue(new AiReviewClient(json,"test","openai/gpt-oss-120b").configured());
+        assertTrue(new AiReviewClient(json,"test","openai/gpt-oss-20b").configured());
+        assertFalse(new AiReviewClient(json,"","openai/gpt-oss-120b").configured());
+    }
+    @Test void groqStrictSchema(){
+        var format=json.valueToTree(AiReviewClient.structuredFormat());
+        assertEquals("json_schema",format.path("type").asText());
+        assertTrue(format.path("json_schema").path("strict").asBoolean());
+        assertFalse(format.path("json_schema").path("schema").path("additionalProperties").asBoolean());
+        assertFalse(format.path("json_schema").path("schema").path("properties").path("labels").path("items").path("additionalProperties").asBoolean());
     }
 }

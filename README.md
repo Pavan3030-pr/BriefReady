@@ -19,7 +19,7 @@ Terminal 2: `cd frontend && npm install && npm run dev`
 Open http://localhost:5173. Vite proxies /api to 8080.
 
 ### Optional AI
-Set `OPENROUTER_API_KEY` in the backend environment only. `OPENROUTER_MODEL` defaults to `openrouter/free`; only this router or explicit :free model IDs are accepted. The user must opt in before sending text externally. Requests ask for no data collection and zero-retention routes; if these are unavailable, the service falls back. No automatic paid fallback. No keys in frontend, logs or repository. Do not submit sensitive client data in a public demo. Provider availability and quality vary.
+Set `GROQ_API_KEY` in the backend environment only. `GROQ_MODEL` defaults to `openai/gpt-oss-120b`; `openai/gpt-oss-20b` is also supported. Groq strict JSON schema constrains output; the server independently validates evidence IDs and preserves source excerpts. Users opt in before sending text externally. Requests disable storage; consult Groq account data controls and avoid confidential material. Use a free-tier Groq account; account quota and billing are controlled by Groq. No automatic alternative paid provider, and deterministic fallback on errors. No keys in frontend, logs or repository.
 
 ## Verify and package
 ```sh
@@ -39,7 +39,7 @@ POST /api/v1/briefs with {"request":"Client request text","clarification":"optio
 Original light-theme product landing page at /, review workspace at /#workspace (no router dependency or extra hosting rewrite). Editable requirement, ambiguity, deliverable, question and decision fields; immutable source excerpts; source highlighting; deliverable checkboxes; explicit human-linked clarification; full brief copy and text download. Edits do not silently recalculate generated readiness; copy/download are disabled when source text has changed until regeneration. Evidence selection moves focus to the source inspector. Browser acceptance tests run against the packaged application in CI and record desktop/mobile screenshots. All draft state is session memory only and resets on reload. The landing preview is clearly labeled illustrative, not a live response.
 
 ## M4 — public deployment
-The same-origin app supports a Docker build and a Render blueprint (free service availability and account requirements must be verified). Build locally: `docker build -t briefready .`; run: `docker run --rm -p 8080:8080 -e OPENROUTER_API_KEY briefready` (omit the variable for local review).
+The same-origin app supports a Docker build and a Render blueprint (free service availability and account requirements must be verified). Build locally: `docker build -t briefready .`; run: `docker run --rm -p 8080:8080 -e GROQ_API_KEY briefready` (omit the variable for local review).
 A bounded request-body filter, per-client in-memory fixed-window limit, cross-site fetch rejection, no-store API responses and restrictive security headers protect the public review endpoint. The default limit is 60 reviews/minute per remote peer. If a reverse proxy makes all visitors share one peer, adjust the limit or enable BRIEFREADY_TRUST_FORWARDED only where the ingress overwrites X-Forwarded-For and direct access is blocked. The limiter is not distributed DDoS protection. No client text is persisted by the application. Configure HTTPS on the hosting ingress. Browser tests verify the complete core workflow and produce screenshots.
 Public hosting and live external AI are not verified until a deployment URL and an operator-configured key are tested.
 
