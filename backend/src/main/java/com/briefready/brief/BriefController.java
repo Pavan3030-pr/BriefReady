@@ -8,11 +8,11 @@ import java.util.Map;
 @RequestMapping("/api/v1")
 public class BriefController {
     private final RuleBasedBriefService service;
-    public BriefController(RuleBasedBriefService service) { this.service = service; }
+    public BriefController(RuleBasedBriefService service){this.service=service;}
     @GetMapping("/health")
-    public Map<String,String> health() { return Map.of("status","ok"); }
+    public Map<String,Object> health(){return Map.of("status","ok","aiConfigured",service.aiConfigured());}
     @PostMapping("/briefs")
-    public ResponseEntity<BriefDraft> generate(@Valid @RequestBody BriefRequest request) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.generate(request.request()));
+    public ResponseEntity<BriefDraft> generate(@Valid @RequestBody BriefRequest request){
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.generate(request));
     }
 }

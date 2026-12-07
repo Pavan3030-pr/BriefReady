@@ -1,0 +1,56 @@
+package com.briefready.brief;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+class ReviewEngineTest {
+    private final ObjectMapper json=new ObjectMapper();
+    private final RuleBasedBriefService service=new RuleBasedBriefService(new AiReviewClient(json,"","openrouter/free"));
+    @Test void evidenceOffsetsAndDeliverable(){
+        String original="  The site must include a contact form.\nMake it modern.";
+        var draft=service.generate(new BriefRequest(original,null,false));
+        var item=draft.confirmedRequirements().getFirst();
+        assertEquals(item.quote(),original.substring(item.start(),item.end()));
+        assertEquals("REQUEST",item.source());
+        assertEquals(1,draft.deliverables().size());
+        assertEquals(item,draft.deliverableEvidence().getFirst());
+        assertEquals("NEEDS_CLARIFICATION",draft.decisionGate().status());
+    }
+    @Test void opposingRequirementsBlocked(){
+        var draft=service.generate(new BriefRequest("The app must include login. The app must not include login.",null,false));
+        assertEquals(1,draft.conflicts().size());
+        assertTrue(draft.confirmedRequirements().isEmpty());
+        assertTrue(draft.deliverables().isEmpty());
+    }
+    @Test void clarificationPreservesOriginal(){
+        String original="Make it modern.";
+        String clarification="The app must include a contact form.";
+        var draft=service.generate(new BriefRequest(original,clarification,false));
+        assertEquals(original,draft.originalRequest());
+        assertEquals(clarification,draft.clarification());
+        assertEquals("CLARIFICATION",draft.confirmedRequirements().getFirst().source());
+    }
+    @Test void noKeyFallsBack(){
+        var draft=service.generate(new BriefRequest("We need a dashboard.",null,true));
+        assertEquals("RULE_BASED_DRAFT",draft.mode());
+        assertTrue(draft.generationNote().contains("unavailable"));
+    }
+    @Test void paidModelNotConfigured(){assertFalse(new AiReviewClient(json,"test","paid/model").configured());}
+    @Test void rejectsUnknownAndDuplicateEvidenceIds() throws Exception {
+        assertThrows(IllegalArgumentException.class,()->AiReviewClient.parse(json.readTree("{\"labels\":[{\"id\":9,\"clear\":true,\"deliverable\":true}],\"conflicts\":[]}"),1));
+        assertThrows(IllegalArgumentException.class,()->AiReviewClient.parse(json.readTree("{\"labels\":[{\"id\":0,\"clear\":true,\"deliverable\":true},{\"id\":0,\"clear\":true,\"deliverable\":true}],\"conflicts\":[]}"),2));
+    }
+    @Test void validAiLabelsAndPair() throws Exception {
+        var review=AiReviewClient.parse(json.readTree("{\"labels\":[{\"id\":0,\"clear\":true,\"deliverable\":true},{\"id\":1,\"clear\":false,\"deliverable\":true}],\"conflicts\":[{\"first\":0,\"second\":1}]}"),2);
+        assertTrue(review.labels().get(0).deliverable());
+        assertFalse(review.labels().get(1).deliverable());
+        assertEquals(1,review.conflicts().size());
+    }
+    @Test void invalidConflictReferencesRejected() throws Exception {
+        assertThrows(IllegalArgumentException.class,()->AiReviewClient.parse(json.readTree("{\"labels\":[{\"id\":0,\"clear\":true,\"deliverable\":true}],\"conflicts\":[{\"first\":0,\"second\":5}]}"),1));
+    }
+    @Test void keywordIsNotAResolvedDecision(){
+        var draft=service.generate(new BriefRequest("The budget is flexible. Deadline soon.",null,false));
+        assertTrue(draft.missingDecisions().contains("Budget and commercial limits"));
+        assertTrue(draft.missingDecisions().contains("Delivery date and milestones"));
+    }
+}

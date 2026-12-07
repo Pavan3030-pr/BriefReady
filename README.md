@@ -1,17 +1,25 @@
 # BriefReady
 Source-grounded client brief review — Team TechGaint, CodeElitePune Round 2.
 
-## M1
-Java 21 / Spring Boot, React / TypeScript, versioned REST API, conservative rule-based draft, and CI. No database, login, API keys or external service required. M1 is not the final AI or UX implementation.
+## M1–M2
+Java 21 / Spring Boot, React / TypeScript, versioned REST API and CI. No database, login or external dependency required for local rule-based mode.
+
+- EvidenceLock: server-owned exact excerpts and UTF-16 offsets into original request or clarification. AI labels only known excerpt IDs; invalid results fall back. Evidence proves origin, not semantic correctness.
+- ScopeConflict: deterministic opposite-modal clauses and AI-proposed conflict pairs are flagged for human review; conflicting excerpts cannot enter confirmed deliverables.
+- DecisionGate: unresolved ambiguity, conflict and decision prompts block readiness. Even apparently complete briefs require human review.
+- Confirmed-only deliverables, client questions, editable/copyable draft and clarification reanalysis. Rule-based extraction is conservative; it cannot detect every ambiguity or contradiction. Prior vague excerpts remain reviewable; explicit clarifications do not silently override original statements.
 
 ## Local development
-Requires Java 21, Maven 3.9+, Node 22.12+ and npm.
+Java 21, Maven 3.9+, Node 22.12+ and npm.
 
 Terminal 1: `cd backend && mvn spring-boot:run`
 
 Terminal 2: `cd frontend && npm install && npm run dev`
 
 Open http://localhost:5173. Vite proxies /api to 8080.
+
+### Optional AI
+Set `OPENROUTER_API_KEY` in the backend environment only. `OPENROUTER_MODEL` defaults to `openrouter/free`; only this router or explicit :free model IDs are accepted. The user must opt in before sending text externally. Requests ask for no data collection and zero-retention routes; if these are unavailable, the service falls back. No automatic paid fallback. No keys in frontend, logs or repository. Do not submit sensitive client data in a public demo. Provider availability and quality vary.
 
 ## Verify and package
 ```sh
@@ -24,8 +32,8 @@ java -jar backend/target/briefready-0.1.0.jar
 Open http://localhost:8080. PORT overrides the server port. Build frontend before Maven packaging; do not clean after copying the assets.
 
 ## API
-GET /api/v1/health
-POST /api/v1/briefs with {"request":"Client request text"} (nonblank, max 12000 chars). Response: originalRequest, confirmedRequirements, ambiguities, missingDecisions, deliverables, clientQuestions, mode. Evidence uses literal excerpts. HTTP 400 for invalid requests. Drafts require human review. Rule-based mode intentionally does not infer deliverables. No request persistence; avoid confidential material in public demos.
+GET /api/v1/health — status and whether AI is configured (not a live provider check).
+POST /api/v1/briefs with {"request":"Client request text","clarification":"optional client answers","allowExternalAi":false}. Request nonblank max 12000 chars; clarification max 6000 chars. Response contains original request, clarification, confirmed requirements, ambiguities, missing decisions, deliverables, deliverable evidence, questions, conflicts, decision gate, generation mode and note. Invalid JSON/input returns 400. No server-side request persistence. No claim of final approval or production security.
 
 ## Next
-AI generation, evidence validation, conflict detection, decision gates, clarification flow, full Linear/Dovetail-inspired UI, live tests and deployment. No production readiness claim yet.
+M3: original professional light-theme landing page and review workspace with evidence highlighting, structured editable sections and clarification controls. M4: security, browser tests, live AI and public deployment verification.
