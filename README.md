@@ -35,5 +35,8 @@ Open http://localhost:8080. PORT overrides the server port. Build frontend befor
 GET /api/v1/health — status and whether AI is configured (not a live provider check).
 POST /api/v1/briefs with {"request":"Client request text","clarification":"optional client answers","allowExternalAi":false}. Request nonblank max 12000 chars; clarification max 6000 chars. Response contains original request, clarification, confirmed requirements, ambiguities, missing decisions, deliverables, deliverable evidence, questions, conflicts, decision gate, generation mode and note. Optional resolutions: [{"requestStart":0,"clarificationStart":0}] links original ambiguous excerpts to explicit clarification excerpts by UTF-16 offsets after human review. Unusable links remain unresolved. The API reports resolvedAmbiguities. Invalid JSON/input returns 400. No server-side request persistence. No claim of final approval or production security.
 
+## M3 — frontend
+Original light-theme product landing page at /, review workspace at /#workspace (no router dependency or extra hosting rewrite). Editable requirement, ambiguity, deliverable, question and decision fields; immutable source excerpts; source highlighting; deliverable checkboxes; explicit human-linked clarification; full brief copy and text download. Edits do not silently recalculate generated readiness; regenerate after source changes. All draft state is session memory only and resets on reload. The landing preview is clearly labeled illustrative, not a live response.
+
 ## Next
-M3: original professional light-theme landing page and review workspace with evidence highlighting, structured editable sections and clarification controls. M4: security, browser tests, live AI and public deployment verification.
+M4: security hardening, browser-level tests, live AI and public deployment verification.

@@ -1,42 +1,151 @@
-import {StrictMode,useState} from 'react';
-import type {FormEvent} from 'react';
+import {StrictMode,useEffect,useState} from 'react';
+import type {FormEvent,ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
-import {generateBrief,type BriefDraft} from './api';
+import {generateBrief,type BriefDraft,type EvidenceItem,type Resolution} from './api';
 import './styles.css';
-function formatDraft(d:BriefDraft){
-  const lines=(items:string[])=>items.length?items.map(i=>'- '+i).join('\n'):'None identified in this draft.';
-  return ['Original request\n'+d.originalRequest,
-    ...(d.clarification?['Client clarification\n'+d.clarification]:[]),
-    'Decision gate\n'+d.decisionGate.status+' — '+d.decisionGate.explanation,
-    'Confirmed requirement candidates\n'+lines(d.confirmedRequirements.map(i=>i.text+'\n  Source: '+i.quote)),
-    'Ambiguities\n'+lines(d.ambiguities.map(i=>i.text+'\n  Source: '+i.quote)),
-    'Potential conflicts\n'+lines(d.conflicts.map(i=>i.question)),
-    'Decisions to review\n'+lines(d.missingDecisions),
-    'Deliverables\n'+lines(d.deliverables),
-    'Client questions\n'+lines(d.clientQuestions)].join('\n\n');
+
+const EXAMPLE='We need a customer portal. The portal must include a contact form. The portal must allow customers to download invoices. The portal must include login. The portal must not include login. Make it modern and fast. Budget is flexible. Deadline soon.';
+const GITHUB='https://github.com/Pavan3030-pr/BriefReady';
+type IconName='arrow'|'check'|'quote'|'warning'|'layers'|'copy'|'download'|'chevron'|'spark'|'link'|'file'|'lock';
+function Icon({name,size=18}:{name:IconName;size?:number}){
+ const paths:Record<IconName,ReactNode>={
+ arrow:<><path d="M4 12h15"/><path d="m13 6 6 6-6 6"/></>,
+ check:<path d="m5 12 4 4L19 6"/>,
+ quote:<><path d="M4 6h6v6H7l-2 5M14 6h6v6h-3l-2 5"/></>,
+ warning:<><path d="M12 3 2.7 20h18.6L12 3Z"/><path d="M12 9v5m0 3h.01"/></>,
+ layers:<><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></>,
+ copy:<><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></>,
+ download:<><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></>,
+ chevron:<path d="m9 5 7 7-7 7"/>,
+ spark:<><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/></>,
+ link:<><path d="m10 14 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 10a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1" transform="translate(1 0) scale(.92)"/></>,
+ file:<><path d="M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h8"/></>,
+ lock:<><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>
+ };
+ return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
+function Brand(){return <a className="brand" href="#home" aria-label="BriefReady home"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#312b38"/><path d="M8 8h11l5 5v11H8z" fill="none" stroke="#f9f7f1" strokeWidth="1.8" strokeLinejoin="round"/><path d="M19 8v6h5M12 16h8m-8 4h5" stroke="#f9f7f1" strokeWidth="1.6" strokeLinecap="round"/><circle cx="23.5" cy="23.5" r="4.5" fill="#b3a4d4" stroke="#312b38" strokeWidth="1.4"/></svg><span>BriefReady<span className="brand-period">.</span></span></a>}
+
+function Landing(){
+ return <div className="landing" id="home">
+  <header className="site-header"><div className="site-nav"><Brand/><nav aria-label="Main navigation"><a href="#product">Product</a><a href="#method">How it works</a><a href={GITHUB} target="_blank" rel="noreferrer">Source code ↗</a></nav><a className="button primary small" href="#workspace">Open workspace <Icon name="arrow" size={15}/></a></div></header>
+  <main className="marketing-main">
+   <section className="hero">
+    <div className="hero-meta"><span className="eyebrow"><span className="signal"/> REQUIREMENTS INTELLIGENCE</span><span className="edition">Built for project teams · 01</span></div>
+    <div className="hero-layout"><div><h1>Clarity before<br/><em>commitment.</em></h1></div><div className="hero-copy"><p className="lead">Turn a scattered client request into a brief your team can actually build from.</p><p>Separate what is agreed, what is unclear, and what still needs a decision. Every requirement stays connected to its source.</p><a href="#workspace" className="button primary">Review a request <Icon name="arrow"/></a><span className="quiet">No account required. Start with any project request.</span></div></div>
+    <div className="showcase" aria-label="Illustrative example of a BriefReady review">
+     <div className="showcase-caption"><span><span className="signal"/> THE REVIEW WORKSPACE</span><span>Example · customer portal</span></div>
+     <div className="preview-window">
+      <div className="preview-bar"><div className="preview-title"><Icon name="file" size={16}/> Customer portal <span className="muted">/ Review</span></div><span className="mini-tag">Illustrative preview</span></div>
+      <div className="preview-body">
+       <div className="preview-source"><div className="preview-label"><Icon name="quote" size={15}/> Source request</div><p>We need a customer portal.</p><p><mark>The portal must allow customers to download invoices.</mark></p><p>Make it <mark className="amber-mark">modern and fast.</mark></p><p>Budget is flexible. Deadline soon.</p><div className="preview-foot"><Icon name="lock" size={13}/> Original text preserved</div></div>
+       <div className="preview-review"><div className="preview-label">Review findings <span className="mini-tag">Draft</span></div><div className="preview-line"><span className="number">01</span><div><strong>Invoice downloads</strong><p>Explicit requirement · source linked</p></div><Icon name="link" size={16}/></div><div className="preview-line"><span className="number warm">02</span><div><strong>“Modern and fast”</strong><p>Define acceptance criteria</p></div><Icon name="warning" size={16}/></div><div className="preview-line"><span className="number warm">03</span><div><strong>Delivery date and budget</strong><p>Client decisions needed</p></div><Icon name="warning" size={16}/></div><div className="preview-action"><span><Icon name="check" size={14}/> Deliverables checklist</span><span className="mini-tag">Editable brief</span></div></div>
+       <div className="preview-insight"><div className="preview-label">Decision gate</div><span className="gate-tag"><span className="signal"/> Needs clarification</span><h3>Not ready to commit.</h3><p>Resolve outstanding questions before agreeing on the scope.</p><div className="preview-question">What performance target defines “fast”?</div><div className="preview-question">What is the approved budget?</div><span className="muted tiny">Human review required</span></div>
+      </div>
+     </div>
+    </div>
+    <div className="showcase-bottom"><span>01 / Read the evidence</span><span>02 / Resolve uncertainty</span><span>03 / Build with confidence</span></div>
+   </section>
+   <section className="product-section" id="product"><div className="section-intro"><span className="eyebrow">THE PRODUCT</span><h2>Not another<br/>AI text generator.</h2><p>A brief is useful only if you can explain where it came from and what is still missing.</p></div><div className="feature-list">
+    {[{n:'01',icon:'quote' as const,name:'EvidenceLock',title:'Know where every requirement came from.',text:'Inspect exact source excerpts instead of accepting unsupported claims. Keep the original client request intact.'},{n:'02',icon:'layers' as const,name:'ScopeConflict',title:'Make conflicting expectations visible.',text:'Flag potential contradictions, review the competing statements, and ask which requirement takes precedence.'},{n:'03',icon:'lock' as const,name:'DecisionGate',title:'Distinguish a draft from a commitment.',text:'Keep unresolved decisions visible, connect client answers to ambiguities, and require human review before work begins.'}].map(f=><article className="feature-row" key={f.name}><span className="feature-index">{f.n}</span><div className="feature-icon"><Icon name={f.icon} size={25}/></div><div><span className="eyebrow">{f.name}</span><h3>{f.title}</h3><p>{f.text}</p></div></article>)}
+   </div></section>
+   <section className="method-section" id="method"><div className="section-intro"><span className="eyebrow">THE METHOD</span><h2>From request<br/>to review.</h2></div><div className="method-grid">{[{n:'01',t:'Paste the request',d:'Start with the real client message, not a blank template.'},{n:'02',t:'Inspect the draft',d:'Review requirements, evidence, conflicts and missing decisions.'},{n:'03',t:'Clarify and finalize',d:'Add answers, link resolutions, edit and copy the complete brief.'}].map(s=><article key={s.n}><span>{s.n}</span><h3>{s.t}</h3><p>{s.d}</p></article>)}</div></section>
+   <section className="closing"><div><span className="eyebrow">READY WHEN YOU ARE</span><h2>Start with the request.<br/>Leave with a clearer brief.</h2></div><a href="#workspace" className="button primary">Open review workspace <Icon name="arrow"/></a></section>
+  </main>
+  <footer className="site-footer"><Brand/><span>Team TechGaint · CodeElitePune</span><a href={GITHUB} target="_blank" rel="noreferrer">GitHub ↗</a></footer>
+ </div>;
+}
+type EvidenceKey='confirmedRequirements'|'ambiguities';
+type TextKey='missingDecisions'|'deliverables'|'clientQuestions';
+type SectionKey='confirmed'|'ambiguities'|'conflicts'|'decisions'|'deliverables'|'questions'|'resolved';
+const sections:{key:SectionKey;label:string}[]=[{key:'confirmed',label:'Requirements'},{key:'ambiguities',label:'Ambiguities'},{key:'conflicts',label:'Conflicts'},{key:'decisions',label:'Decisions'},{key:'deliverables',label:'Deliverables'},{key:'questions',label:'Client questions'},{key:'resolved',label:'Clarifications'}];
+function counts(d:BriefDraft|null):Record<SectionKey,number>{return {confirmed:d?.confirmedRequirements.length??0,ambiguities:d?.ambiguities.length??0,conflicts:d?.conflicts.length??0,decisions:d?.missingDecisions.length??0,deliverables:d?.deliverables.length??0,questions:d?.clientQuestions.length??0,resolved:d?.resolvedAmbiguities.length??0}}
+const evidenceText=(i:EvidenceItem)=>i.source+' ['+i.start+'–'+i.end+']: “'+i.quote+'”';
+function formatDraft(d:BriefDraft,checked:number[],dirty:boolean){
+ const list=(items:string[])=>items.length?items.map(i=>'- '+i).join('\n'):'None identified in this draft.';
+ const evidence=(items:EvidenceItem[])=>list(items.map(i=>i.text+'\n  Source: '+evidenceText(i)));
+ return ['BRIEFREADY — PROJECT BRIEF','Review status: '+d.decisionGate.status+' (generated analysis; human review required)'+(dirty?'\nDraft edited by reviewer; analysis has not been recalculated.':''),
+ 'Original request\n'+d.originalRequest,...(d.clarification?['Client clarification\n'+d.clarification]:[]),
+ 'Confirmed requirement candidates\n'+evidence(d.confirmedRequirements),'Ambiguities\n'+evidence(d.ambiguities),
+ 'Potential conflicts\n'+list(d.conflicts.map(i=>i.question+'\n  '+evidenceText(i.first)+'\n  '+evidenceText(i.second))),
+ 'Missing decisions\n'+list(d.missingDecisions),
+ 'Deliverables\n'+list(d.deliverables.map((x,i)=>(checked.includes(i)?'[x] ':'[ ] ')+x+(d.deliverableEvidence[i]?'\n  Source: '+evidenceText(d.deliverableEvidence[i]):''))),
+ 'Client questions\n'+list(d.clientQuestions),
+ 'Resolved ambiguities (human linked)\n'+list(d.resolvedAmbiguities.map(x=>evidenceText(x.original)+'\n  Answer: '+evidenceText(x.answer))),
+ 'Generation note\n'+d.generationNote].join('\n\n');
+}
+function SourceHighlight({text,item}:{text:string;item:EvidenceItem}){
+ if(text.slice(item.start,item.end)!==item.quote)return <p>{text}</p>;
+ return <p>{text.slice(0,item.start)}<mark>{text.slice(item.start,item.end)}</mark>{text.slice(item.end)}</p>;
+}
+function Workspace(){
+ const [request,setRequest]=useState(''),[clarification,setClarification]=useState(''),[allowAi,setAllowAi]=useState(false);
+ const [draft,setDraft]=useState<BriefDraft|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[dirty,setDirty]=useState(false);
+ const [selected,setSelected]=useState<EvidenceItem|null>(null),[active,setActive]=useState<SectionKey>('confirmed'),[checked,setChecked]=useState<number[]>([]),[links,setLinks]=useState<Resolution[]>([]);
+ const current=!!draft&&draft.originalRequest===request&&draft.clarification===clarification;
+ const c=counts(draft);
+ const sourceChanged=(kind:'request'|'clarification',value:string)=>{kind==='request'?setRequest(value):setClarification(value);setLinks([])};
+ function loadExample(){if((request||draft)&&!window.confirm('Replace the current request and draft with the example?'))return;setRequest(EXAMPLE);setClarification('');setDraft(null);setSelected(null);setLinks([]);setChecked([]);setDirty(false);setError('');setNotice('Example loaded. Select Generate review to analyze it.');}
+ function reset(){if((request||draft)&&!window.confirm('Clear this session and start a new brief?'))return;setRequest('');setClarification('');setAllowAi(false);setDraft(null);setLinks([]);setChecked([]);setSelected(null);setDirty(false);setError('');setNotice('');setActive('confirmed');}
+ async function review(e?:FormEvent){e?.preventDefault();if(!request.trim()||busy)return;if(dirty&&!window.confirm('Regenerating replaces your edited draft. Continue?'))return;
+  setBusy(true);setError('');setNotice('');
+  try{const next=await generateBrief(request,clarification,allowAi,links);setDraft(next);setDirty(false);setSelected(null);setChecked([]);setNotice(next.generationNote);setActive(next.confirmedRequirements.length?'confirmed':next.ambiguities.length?'ambiguities':'decisions');
+   setLinks(next.resolvedAmbiguities.map(r=>({requestStart:r.original.start,clarificationStart:r.answer.start})));
+  }catch(err){setError(err instanceof Error?err.message:'Unable to generate draft.');}finally{setBusy(false);}
+ }
+ function editEvidence(key:EvidenceKey,index:number,value:string){setDraft(d=>d?{...d,[key]:d[key].map((item,i)=>i===index?{...item,text:value}:item)}:d);setDirty(true)}
+ function editText(key:TextKey,index:number,value:string){setDraft(d=>d?{...d,[key]:d[key].map((item,i)=>i===index?value:item)}:d);setDirty(true)}
+ function chooseLink(start:number,value:string){setLinks(old=>[...old.filter(x=>x.requestStart!==start),...(value===''?[]:[{requestStart:start,clarificationStart:Number(value)}])])}
+ async function copy(text?:string){if(!draft)return;const content=text??formatDraft(draft,checked,dirty);try{await navigator.clipboard.writeText(content);setNotice('Copied to clipboard.');setError('')}catch{setError('Clipboard permission unavailable. Use Download brief to save the full text.')}}
+ function download(){if(!draft)return;const url=URL.createObjectURL(new Blob([formatDraft(draft,checked,dirty)],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='briefready-project-brief.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice('Brief download requested.')}
+ function evidenceButton(item:EvidenceItem){return <button type="button" className="source-link" onClick={()=>setSelected(item)}><Icon name="link" size={14}/> {item.source==='REQUEST'?'Original request':'Client answer'} <Icon name="chevron" size={12}/></button>}
+ function evidenceRows(key:EvidenceKey){const items=draft?.[key]??[];return items.length?items.map((item,i)=><article className="finding" key={item.source+'-'+item.start+'-'+i}><span className={'finding-index '+(key==='ambiguities'?'is-warning':'')}>{String(i+1).padStart(2,'0')}</span><div className="finding-body"><textarea aria-label={(key==='confirmedRequirements'?'Requirement ':'Ambiguity ')+(i+1)} className="edit-text" rows={Math.max(2,Math.min(6,Math.ceil(item.text.length/70)))} value={item.text} disabled={busy} onChange={e=>editEvidence(key,i,e.target.value)}/><blockquote>{item.quote}</blockquote>{evidenceButton(item)}
+  {key==='ambiguities'&&item.source==='REQUEST'&&current&&draft!.confirmedRequirements.some(a=>a.source==='CLARIFICATION')&&<div className="resolution-control"><label htmlFor={'resolve-'+item.start}>Link a confirmed client answer</label><select id={'resolve-'+item.start} value={links.find(r=>r.requestStart===item.start)?.clarificationStart??''} disabled={busy} onChange={e=>chooseLink(item.start,e.target.value)}><option value="">Keep unresolved</option>{draft!.confirmedRequirements.filter(a=>a.source==='CLARIFICATION').map(a=><option key={a.start} value={a.start}>{a.quote}</option>)}</select></div>}
+ </div></article>):<Empty message={key==='confirmedRequirements'?'No confirmed requirement candidates were identified.':'No ambiguities identified in this draft.'}/>}
+ function textRows(key:TextKey){const items=draft?.[key]??[];return items.length?items.map((item,i)=><article className="finding" key={key+i}>{key==='deliverables'?<input className="check-input" type="checkbox" aria-label={'Mark deliverable '+(i+1)+' complete'} checked={checked.includes(i)} onChange={e=>setChecked(old=>e.target.checked?[...old,i]:old.filter(n=>n!==i))}/>:<span className="finding-index">{String(i+1).padStart(2,'0')}</span>}<div className="finding-body"><textarea className="edit-text" aria-label={key+' '+(i+1)} rows={Math.max(2,Math.min(6,Math.ceil(item.length/70)))} value={item} disabled={busy} onChange={e=>editText(key,i,e.target.value)}/>{key==='deliverables'&&draft?.deliverableEvidence[i]&&<><blockquote>{draft.deliverableEvidence[i].quote}</blockquote>{evidenceButton(draft.deliverableEvidence[i])}</>}</div></article>):<Empty message="Nothing identified in this section."/>}
+ const sectionTitle=sections.find(s=>s.key===active)?.label;
+ return <div className="app-shell">
+  <header className="app-header"><Brand/><span className="workspace-divider"/><span className="workspace-label">Review workspace</span><div className="app-header-end"><span className="private-label"><Icon name="lock" size={14}/> Session only</span><button className="button secondary small" type="button" disabled={busy} onClick={reset}>New brief</button><a className="text-link home-link" href="#home">Home</a></div></header>
+  <main className="workspace-main">
+   <div className="workspace-heading"><div><div className="eyebrow">BRIEF REVIEW / 01</div><h1>Project brief</h1><p>Review what is known. Clarify what is not.</p></div><div className="actions"><button className="button secondary small" type="button" disabled={!draft||busy} onClick={download}><Icon name="download" size={15}/> Download</button><button className="button primary small" type="button" disabled={!draft||busy} onClick={()=>copy()}><Icon name="copy" size={15}/> Copy brief</button></div></div>
+   <div className="workspace-layout">
+    <aside className="source-panel">
+     <div className="panel-heading"><div><Icon name="quote" size={18}/> <h2>Source material</h2></div><button type="button" className="text-link" disabled={busy} onClick={loadExample}>Load example</button></div>
+     <form onSubmit={review}>
+      <label htmlFor="request">Original client request</label><textarea id="request" className="source-input" value={request} onChange={e=>sourceChanged('request',e.target.value)} maxLength={12000} disabled={busy} required placeholder="Paste a client email, message or project request…"/><div className="field-meta"><span>Preserved verbatim</span><span>{request.length.toLocaleString()} / 12,000</span></div>
+      <label htmlFor="clarification">Client answers <span className="muted">(optional)</span></label><textarea id="clarification" className="source-input answer-input" value={clarification} onChange={e=>sourceChanged('clarification',e.target.value)} maxLength={6000} disabled={busy} placeholder="Add explicit answers from the client. Reanalyze, then link confirmed answers to ambiguities."/><div className="field-meta"><span>{clarification.length.toLocaleString()} / 6,000</span></div>
+      <label className="consent"><input type="checkbox" checked={allowAi} disabled={busy} onChange={e=>setAllowAi(e.target.checked)}/><span><strong>Enable AI-assisted review</strong><small>Send source text to OpenRouter. Avoid confidential information. Rule-based review works without this.</small></span></label>
+      <button className="button primary full" type="submit" disabled={!request.trim()||busy}>{busy?<><span className="spinner"/> Reviewing request…</>:<><Icon name="spark"/> {draft?'Regenerate review':'Generate review'} <Icon name="arrow" size={16}/></>}</button>
+     </form>
+     {selected&&draft&&<div className="evidence-inspector" role="region" aria-label="Source evidence"><div className="panel-heading"><div><Icon name="link" size={16}/><h2>EvidenceLock</h2></div><button type="button" className="text-link" onClick={()=>setSelected(null)}>Close</button></div><p className="tiny muted">{selected.source==='REQUEST'?'Original request':'Client clarification'} · Characters {selected.start}–{selected.end}</p><SourceHighlight text={selected.source==='REQUEST'?draft.originalRequest:draft.clarification} item={selected}/></div>}
+    </aside>
+    <section className="review-panel" aria-label="Review results">
+     <div className="panel-heading review-heading"><div><Icon name="file" size={18}/><h2>Review findings</h2></div><span className="mini-tag">{draft?(draft.mode==='AI_ASSISTED'?'AI assisted':'Rule-based'):'Not generated'}</span></div>
+     {draft?<><div className="gate-summary"><div><span className="eyebrow">DECISIONGATE</span><h3>{draft.decisionGate.status==='HUMAN_REVIEW'?'Ready for human review':'Needs clarification'}</h3><p>{draft.decisionGate.explanation}</p></div><div className="gate-count"><strong>{draft.decisionGate.unresolved}</strong><span>Open findings</span></div></div>
+      {(!current||dirty)&&<div className="inline-note" role="status"><Icon name="warning" size={17}/>{!current?'Source text changed. Regenerate to update the analysis.':'Draft edited by reviewer. Source quotations and generated review status remain unchanged.'}</div>}
+      <nav className="review-tabs" aria-label="Review sections">{sections.map(s=><button type="button" key={s.key} aria-pressed={active===s.key} className={active===s.key?'selected':''} onClick={()=>setActive(s.key)}>{s.label}<span>{c[s.key]}</span></button>)}</nav>
+      <div className="section-heading"><h3>{sectionTitle}</h3>{active==='questions'&&<button className="text-link" type="button" onClick={()=>copy(draft.clientQuestions.join('\n'))}>Copy questions</button>}{active==='deliverables'&&<span className="muted tiny">{checked.length} / {c.deliverables} checked</span>}</div>
+      <div className="findings">
+       {active==='confirmed'&&evidenceRows('confirmedRequirements')}
+       {active==='ambiguities'&&<>{evidenceRows('ambiguities')}{current&&links.some(l=>draft.ambiguities.some(a=>a.source==='REQUEST'&&a.start===l.requestStart))&&<button type="button" className="button primary small apply-link" disabled={busy} onClick={()=>review()}>Apply linked answers <Icon name="arrow" size={15}/></button>}</>}
+       {active==='decisions'&&textRows('missingDecisions')}{active==='deliverables'&&textRows('deliverables')}{active==='questions'&&textRows('clientQuestions')}
+       {active==='conflicts'&&(draft.conflicts.length?draft.conflicts.map((f,i)=><article className="finding" key={i}><span className="finding-index is-warning">{String(i+1).padStart(2,'0')}</span><div className="finding-body"><strong>{f.question}</strong><blockquote>{f.first.quote}</blockquote>{evidenceButton(f.first)}<blockquote>{f.second.quote}</blockquote>{evidenceButton(f.second)}</div></article>):<Empty message="No potential conflicts identified. Review the source for contradictions the engine may have missed."/>)}
+       {active==='resolved'&&(draft.resolvedAmbiguities.length?draft.resolvedAmbiguities.map((r,i)=><article className="finding" key={i}><span className="finding-index"><Icon name="check" size={14}/></span><div className="finding-body"><strong>Human-linked clarification</strong><blockquote>{r.original.quote}</blockquote>{evidenceButton(r.original)}<blockquote>{r.answer.quote}</blockquote>{evidenceButton(r.answer)}</div></article>):<Empty message="Add client answers, regenerate, and link clear answers to original ambiguities to record a resolution."/>)}
+      </div><div className="review-foot"><Icon name="lock" size={14}/> Draft analysis, not automatic approval. Review every finding with the client.</div>
+     </>:<div className="empty-workspace"><div className="empty-icon"><Icon name="file" size={32}/></div><h2>{busy?'Reviewing your request':'A clearer brief starts here.'}</h2><p>{busy?'Analyzing the source material.':'Paste the original client request and generate a review. Your requirements, ambiguities and decisions will appear here.'}</p>{!busy&&<button className="button secondary small" type="button" onClick={loadExample}>Try the example <Icon name="arrow" size={15}/></button>}<div className="empty-features"><span><Icon name="quote" size={15}/> Evidence-linked</span><span><Icon name="layers" size={15}/> Conflict-aware</span><span><Icon name="lock" size={15}/> Human-reviewed</span></div></div>}
+    </section>
+   </div>
+   {error&&<div role="alert" className="message error"><Icon name="warning" size={18}/>{error}</div>}
+   <div role="status" aria-live="polite" className={notice?'message notice':'visually-hidden'}>{notice}</div>
+   <footer className="workspace-footer"><span>BriefReady · Team TechGaint</span><span>Evidence first. Human judgment always.</span></footer>
+  </main>
+ </div>;
+}
+function Empty({message}:{message:string}){return <div className="empty-section"><Icon name="file" size={19}/><p>{message}</p></div>}
 function App(){
-  const [request,setRequest]=useState(''),[clarification,setClarification]=useState(''),[allowAi,setAllowAi]=useState(false),[result,setResult]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
-  async function review(e:FormEvent){
-    e.preventDefault();if(!request.trim()||busy)return;
-    setBusy(true);setError('');setNotice('');
-    try{const draft=await generateBrief(request,clarification,allowAi);setResult(formatDraft(draft));setNotice(draft.generationNote);}
-    catch(err){setError(err instanceof Error?err.message:'Unable to generate draft.');}
-    finally{setBusy(false);}
-  }
-  async function copy(){try{await navigator.clipboard.writeText(result);setNotice('Brief copied.');setError('');}catch{setError('Clipboard unavailable. Select the draft and copy manually.');}}
-  return <><header><strong>BriefReady</strong><span>Review workspace</span></header><main>
-    <h1>Project brief review</h1><p className="subtle">Turn client requests into a draft you can review and clarify.</p>
-    <div className="panes"><form className="pane" onSubmit={review}><label htmlFor="request">Client request</label>
-    <textarea id="request" value={request} onChange={e=>setRequest(e.target.value)} disabled={busy} maxLength={12000} required placeholder="Paste the original project request..."/>
-    <label htmlFor="clarification">Client clarification (optional)</label>
-    <textarea id="clarification" style={{minHeight:90}} value={clarification} onChange={e=>setClarification(e.target.value)} disabled={busy} maxLength={6000} placeholder="Add client answers and explicit decisions..."/>
-    <label><input type="checkbox" checked={allowAi} disabled={busy} onChange={e=>setAllowAi(e.target.checked)}/> Allow AI processing through OpenRouter (do not include confidential material)</label>
-    <div className="toolbar"><small>{request.length.toLocaleString()} / 12,000</small><button disabled={!request.trim()||busy}>{busy?'Reviewing…':'Generate draft'}</button></div></form>
-    <section className="pane"><label htmlFor="draft">Editable draft</label>
-    <textarea id="draft" value={result} onChange={e=>setResult(e.target.value)} placeholder="Your generated draft appears here." readOnly={busy}/>
-    <div className="toolbar"><small>Session only · human review required</small><button type="button" disabled={!result.trim()||busy} onClick={copy}>Copy brief</button></div></section></div>
-    {error&&<p role="alert" className="error">{error}</p>}<p role="status" className="subtle">{notice}</p>
-  </main></>;
+ const [workspace,setWorkspace]=useState(window.location.hash==='#workspace');
+ useEffect(()=>{const onHash=()=>{const next=window.location.hash==='#workspace';setWorkspace(next);if(next||window.location.hash==='#home')window.scrollTo(0,0)};window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[]);
+ useEffect(()=>{document.title=workspace?'BriefReady — Review workspace':'BriefReady — Clarity before commitment';if(workspace)window.scrollTo(0,0)},[workspace]);
+ return <><div hidden={workspace}><Landing/></div><div hidden={!workspace}><Workspace/></div></>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><App/></StrictMode>);
