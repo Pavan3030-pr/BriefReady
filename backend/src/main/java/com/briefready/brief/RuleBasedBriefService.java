@@ -31,6 +31,7 @@ public class RuleBasedBriefService {
             if(other!=null&&pairs.size()<80)pairs.add(new AiReviewClient.Pair(Math.min(other,s.id()),Math.max(other,s.id())));
             (negative?negatives:positives).putIfAbsent(key,s.id());
         }
+        pairs.addAll(ExactConstraintConflicts.find(segments));
         review.ifPresent(r->pairs.addAll(r.conflicts()));
         var blocked=new HashSet<Integer>();
         var conflicts=new ArrayList<BriefDraft.Conflict>();

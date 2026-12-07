@@ -97,4 +97,24 @@ class ReviewEngineTest {
         assertFalse(format.path("json_schema").path("schema").path("additionalProperties").asBoolean());
         assertFalse(format.path("json_schema").path("schema").path("properties").path("labels").path("items").path("additionalProperties").asBoolean());
     }
+    @Test void inconsistentPageCountsBlocked(){
+        var draft=service.generate(new BriefRequest("The site must have five pages. The site must have three pages.",null,false));
+        assertEquals(1,draft.conflicts().size());
+        assertTrue(draft.confirmedRequirements().isEmpty());
+        assertTrue(draft.deliverables().isEmpty());
+    }
+    @Test void equivalentCountsNotConflicts(){
+        var draft=service.generate(new BriefRequest("The site must have five pages. The site must have 5 pages.",null,false));
+        assertTrue(draft.conflicts().isEmpty());
+    }
+    @Test void conflictingDatesAndApproversBlocked(){
+        var draft=service.generate(new BriefRequest("Deadline: 2026-12-10\nDeadline: 2026-12-15\nApprover: Product owner\nApprover: Finance manager",null,false));
+        assertEquals(2,draft.conflicts().size());
+        assertTrue(draft.confirmedRequirements().isEmpty());
+        assertEquals("NEEDS_CLARIFICATION",draft.decisionGate().status());
+    }
+    @Test void differentSubjectsAreNotConflicts(){
+        var draft=service.generate(new BriefRequest("The site must have five pages. The report must have three pages.",null,false));
+        assertTrue(draft.conflicts().isEmpty());
+    }
 }

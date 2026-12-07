@@ -53,6 +53,9 @@ try{
   const copied=await page.evaluate(()=>navigator.clipboard.readText());
   assert.ok(copied.includes(input));
   assert.ok(copied.includes('[x] Reviewed contact form deliverable'));
+  assert.ok(copied.includes('Reviewer-proposed deliverables (unverified)'));
+  assert.ok(!copied.split('Reviewer-proposed deliverables (unverified)')[0].includes('Reviewed contact form deliverable'));
+  assert.ok(copied.includes('REVIEW_REQUIRED'));
   const downloaded=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download',exact:true}).click();
   assert.equal((await downloaded).suggestedFilename(),'briefready-project-brief.txt');

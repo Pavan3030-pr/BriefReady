@@ -1,0 +1,51 @@
+package com.briefready.brief;
+
+import java.util.*;
+import java.util.regex.Pattern;
+
+/** Narrow, deterministic comparisons of explicitly exact constraints. */
+final class ExactConstraintConflicts {
+    private static final Map<String,String> WORDS=Map.of("one","1","two","2","three","3","four","4","five","5","six","6","seven","7","eight","8","nine","9","ten","10");
+    private static final Pattern COUNT=Pattern.compile("(?i)^(.+?)\\s+(?:must|shall)\\s+(?:have|include|contain|consist of)\\s+(?:exactly\\s+)?(\\d{1,6}|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(pages?|screens?|modules?|reports?|sections?)[.!]?$");
+    private static final Pattern DATE=Pattern.compile("(?i)^(?:deadline|due date|delivery date)\\s*(?:is|:|=)\\s*(\\d{4}-\\d{2}-\\d{2})[.!]?$");
+    private static final Pattern OWNER=Pattern.compile("(?i)^(?:final approver|approver|sign-off by)\\s*(?:is|:|=)\\s*([a-z][a-z .'-]{2,80})[.!]?$");
+    private record Constraint(String key,String value){}
+    private record Seen(int id,String value){}
+    static List<AiReviewClient.Pair> find(List<SourceEvidence.Segment> segments){
+        var groups=new LinkedHashMap<String,List<Seen>>();
+        for(var segment:segments){
+            var constraint=classify(segment.quote());
+            if(constraint!=null)groups.computeIfAbsent(constraint.key(),k->new ArrayList<>()).add(new Seen(segment.id(),constraint.value()));
+        }
+        var pairs=new LinkedHashSet<AiReviewClient.Pair>();
+        for(var group:groups.values()){
+            if(group.size()<2)continue;
+            var first=group.getFirst();
+            var different=group.stream().filter(s->!s.value().equals(first.value())).findFirst();
+            if(different.isEmpty())continue;
+            // Each inconsistent statement is paired with a genuinely different value.
+            for(var item:group){
+                var other=item.value().equals(first.value())?different.get():first;
+                pairs.add(new AiReviewClient.Pair(Math.min(item.id(),other.id()),Math.max(item.id(),other.id())));
+            }
+        }
+        return List.copyOf(pairs);
+    }
+    private static Constraint classify(String text){
+        var count=COUNT.matcher(text);
+        if(count.matches()){
+            String value=count.group(2).toLowerCase(Locale.ROOT);
+            value=WORDS.getOrDefault(value,value);
+            String unit=count.group(3).toLowerCase(Locale.ROOT).replaceFirst("s$","");
+            return new Constraint("count:"+count.group(1).toLowerCase(Locale.ROOT).replaceAll("\\s+"," ").strip()+":"+unit,String.valueOf(Integer.parseInt(value)));
+        }
+        var date=DATE.matcher(text);
+        if(date.matches()){
+            try{return new Constraint("deadline",java.time.LocalDate.parse(date.group(1)).toString());}
+            catch(java.time.DateTimeException invalid){return null;}
+        }
+        var owner=OWNER.matcher(text);
+        if(owner.matches())return new Constraint("approver",owner.group(1).strip().toLowerCase(Locale.ROOT));
+        return null;
+    }
+}

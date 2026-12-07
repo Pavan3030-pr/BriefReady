@@ -37,6 +37,9 @@ def main():
     for item in draft["confirmedRequirements"] + draft["ambiguities"] + draft["deliverableEvidence"]:
         assert item["quote"] in source
     print("PASS: landing, health, security headers, no-key fallback, evidence, conflicts, decisions and deliverables.")
+    numeric = json.loads(call(base, "/api/v1/briefs", {"request": "The site must have five pages. The site must have three pages.", "allowExternalAi": False})[0])
+    assert numeric["conflicts"] and not numeric["confirmedRequirements"], "Exact numeric conflict not blocked"
+    print("PASS: exact numeric conflict blocked.")
     if args.live_ai:
         assert health.get("aiConfigured"), "Backend AI key is not configured"
         data = json.loads(call(base, "/api/v1/briefs", {"request": source, "allowExternalAi": True})[0])
