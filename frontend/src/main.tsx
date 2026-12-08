@@ -1,6 +1,7 @@
 import {StrictMode,useEffect,useRef,useState} from 'react';
 import type {FormEvent,ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
+import {flushSync} from 'react-dom';
 import {generateBrief,type BriefDraft,type EvidenceItem,type Resolution,type ConflictChoice,type CriterionLink} from './api';
 import './styles.css';
 
@@ -83,6 +84,19 @@ function formatDraft(d:BriefDraft,checked:number[],dirty:boolean){
  'Resolved conflicts (human selected; original retained)\n'+list(d.resolvedConflicts.map(x=>'Retained: '+evidenceText(x.kept)+'\n  Superseded: '+evidenceText(x.superseded)+'\n  Client restatement: '+evidenceText(x.answer))), 'Resolution issues\n'+list(d.resolutionIssues),
  'Generation note\n'+d.generationNote].join('\n\n');
 }
+// RTF uses signed UTF-16 code units. Escape all user-controlled RTF syntax and
+// serialize line breaks explicitly; no HTML, executable fields or remote resources.
+function editableRtf(text:string){
+ const encoded=text.replace(/\r\n?/g,'\n').split('').map(ch=>{
+  if(ch==='\\'||ch==='{'||ch==='}')return '\\'+ch;
+  if(ch==='\n')return '\\par\n';
+  if(ch==='\t')return '\\tab ';
+  const n=ch.charCodeAt(0);
+  if(n<32)return '\\u'+n+'?';
+  return n>126?'\\u'+(n>32767?n-65536:n)+'?':ch;
+ }).join('');
+ return '{\\rtf1\\ansi\\uc1\\deff0{\\fonttbl{\\f0 Arial;}}\\paperw11907\\paperh16840\\margl1020\\margr1020\\margt1020\\margb1020\\fs22\\pard\\sa100 '+encoded+'\\par}';
+}
 function SourceHighlight({text,item}:{text:string;item:EvidenceItem}){
  if(text.slice(item.start,item.end)!==item.quote)return <p>{text}</p>;
  return <p>{text.slice(0,item.start)}<mark>{text.slice(item.start,item.end)}</mark>{text.slice(item.end)}</p>;
@@ -92,7 +106,10 @@ function Workspace(){
  const [draft,setDraft]=useState<BriefDraft|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[dirty,setDirty]=useState(false);
  const [selected,setSelected]=useState<EvidenceItem|null>(null),[active,setActive]=useState<SectionKey>('confirmed'),[checked,setChecked]=useState<number[]>([]),[links,setLinks]=useState<Resolution[]>([]);
  const [conflictChoices,setConflictChoices]=useState<ConflictChoice[]>([]),[criterionLinks,setCriterionLinks]=useState<CriterionLink[]>([]);
+ const [exportFormat,setExportFormat]=useState<'txt'|'rtf'>('txt');
+ const [printContent,setPrintContent]=useState<string|null>(null);
  const current=!!draft&&draft.originalRequest===request&&draft.clarification===clarification;
+ useEffect(()=>{const clear=()=>setPrintContent(null);window.addEventListener('afterprint',clear);return()=>window.removeEventListener('afterprint',clear)},[]);
  const c=counts(draft);
  const inspector=useRef<HTMLDivElement>(null);
  const evidenceTrigger=useRef<HTMLButtonElement|null>(null);
@@ -123,7 +140,20 @@ function Workspace(){
  function editText(key:TextKey,index:number,value:string){setDraft(d=>d?{...d,[key]:d[key].map((item,i)=>i===index?value:item)}:d);setDirty(true)}
  function chooseLink(start:number,value:string){setLinks(old=>[...old.filter(x=>x.requestStart!==start),...(value===''?[]:[{requestStart:start,clarificationStart:Number(value)}])])}
  async function copy(text?:string){if(!draft||!current||busy)return;const content=text??formatDraft(draft,checked,dirty);try{await navigator.clipboard.writeText(content);setNotice('Copied to clipboard.');setError('')}catch{setError('Clipboard permission unavailable. Use Download brief to save the full text.')}}
- function download(){if(!draft||!current||busy)return;const url=URL.createObjectURL(new Blob([formatDraft(draft,checked,dirty)],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='briefready-project-brief.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice('Brief download requested.')}
+ function download(){
+  if(!draft||!current||busy)return;
+  const text=formatDraft(draft,checked,dirty);
+  const content=exportFormat==='rtf'?editableRtf(text):text;
+  const url=URL.createObjectURL(new Blob([content],{type:exportFormat==='rtf'?'application/rtf':'text/plain;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='briefready-project-brief.'+exportFormat;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  setNotice('Brief download requested.');
+ }
+ function printBrief(){
+  if(!draft||!current||busy)return;
+  // The document is mounted synchronously before opening the native print dialog.
+  flushSync(()=>setPrintContent(formatDraft(draft,checked,dirty)));
+  try{window.print()}catch{setPrintContent(null);setError('Printing is unavailable. Download the editable brief instead.')}
+ }
  function evidenceButton(item:EvidenceItem){return <button type="button" className="source-link" onClick={e=>{evidenceTrigger.current=e.currentTarget;setSelected(item)}}><Icon name="link" size={14}/> {item.source==='REQUEST'?'Original request':'Client answer'} <Icon name="chevron" size={12}/></button>}
  function resolveConflict(kept:EvidenceItem,superseded:EvidenceItem,answer:EvidenceItem){
   if(!draft)return;
@@ -154,11 +184,11 @@ function Workspace(){
  return <div className="app-shell"><SkipLink target="workspace-main"/>
   <header className="app-header"><Brand/><span className="workspace-divider"/><span className="workspace-label">Review workspace</span><div className="app-header-end"><span className="private-label"><Icon name="lock" size={14}/> Session only</span><button className="button secondary small" type="button" disabled={busy} onClick={reset}>New brief</button><a className="text-link home-link" href="#home">Home</a></div></header>
   <main className="workspace-main" id="workspace-main" tabIndex={-1}>
-   <div className="workspace-heading"><div><div className="workspace-breadcrumb"><a href="#home">BriefReady</a><Icon name="chevron" size={13}/><span>Review workspace</span></div><h1>Project brief</h1><p>Define the scope, resolve uncertainty and prepare an evidence-backed brief.</p></div><div className="actions"><button className="button secondary small" type="button" disabled={!current||busy} onClick={download}><Icon name="download" size={15}/> Download</button><button className="button primary small" type="button" disabled={!current||busy} onClick={()=>copy()}><Icon name="copy" size={15}/> Copy brief</button></div></div>
+   <div className="workspace-heading"><div><div className="workspace-breadcrumb"><a href="#home">BriefReady</a><Icon name="chevron" size={13}/><span>Review workspace</span></div><h1>Project brief</h1><p>Define the scope, resolve uncertainty and prepare an evidence-backed brief.</p></div><div className="actions"><label className="export-format">Format <select aria-label="Export format" value={exportFormat} disabled={!current||busy} onChange={e=>setExportFormat(e.target.value==='rtf'?'rtf':'txt')}><option value="txt">Text (.txt)</option><option value="rtf">Editable (.rtf)</option></select></label><button className="button secondary small" type="button" disabled={!current||busy} onClick={download}><Icon name="download" size={15}/> Download</button><button className="button secondary small" type="button" disabled={!current||busy} onClick={printBrief}><Icon name="file" size={15}/> Print / PDF</button><button className="button primary small" type="button" disabled={!current||busy} onClick={()=>copy()}><Icon name="copy" size={15}/> Copy brief</button></div></div>
    <div className="workspace-layout">
     <aside className="source-panel">
      <div className="panel-heading"><div><Icon name="quote" size={18}/> <h2>Source material</h2></div><button type="button" className="text-link" disabled={busy} onClick={loadExample}>Load example</button></div>
-     <p className="panel-description">Paste the client’s original request. Nothing is rewritten in the source.</p><form onSubmit={review} aria-label="Source material review">
+     <p className="panel-description">Paste the client’s original request, generate a review, then resolve open questions. Source wording is preserved.</p><form onSubmit={review} aria-label="Source material review">
       <label htmlFor="request">Original client request</label><textarea aria-describedby="request-limit" id="request" className="source-input" value={request} onChange={e=>sourceChanged('request',e.target.value)} maxLength={12000} disabled={busy} required placeholder="Paste a client email, message or project request…"/><div className="field-meta" id="request-limit"><span>Preserved verbatim</span><span>{request.length.toLocaleString()} / 12,000</span></div>
       <label htmlFor="clarification">Client answers <span className="muted">(optional)</span></label><textarea aria-describedby="clarification-limit" id="clarification" className="source-input answer-input" value={clarification} onChange={e=>sourceChanged('clarification',e.target.value)} maxLength={6000} disabled={busy} placeholder="Add explicit answers from the client. Reanalyze, then link confirmed answers to ambiguities."/><div className="field-meta" id="clarification-limit"><span>{clarification.length.toLocaleString()} / 6,000</span></div>
       <label className="consent"><input type="checkbox" checked={allowAi} disabled={busy} onChange={e=>setAllowAi(e.target.checked)}/><span><strong>Enable AI-assisted review</strong><small>Send source text to Groq. Avoid confidential information. Rule-based review works without this.</small></span></label>
@@ -187,6 +217,7 @@ function Workspace(){
    <div role="status" aria-live="polite" className={notice?'message notice':'visually-hidden'}>{notice}</div>
    <footer className="workspace-footer"><span>BriefReady · Team TechGaint</span><span>Evidence first. Human judgment always.</span></footer>
   </main>
+  {printContent!==null&&<section className="print-brief" aria-label="Printable project brief"><p className="print-kicker">BriefReady · Project scope review</p><h1>Project brief</h1><p className="print-subtitle">Draft analysis · Human review required · Source evidence retained</p><pre>{printContent}</pre></section>}
  </div>;
 }
 function Empty({message}:{message:string}){return <div className="empty-section"><Icon name="file" size={19}/><p>{message}</p></div>}
