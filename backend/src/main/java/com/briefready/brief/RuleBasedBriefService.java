@@ -7,7 +7,7 @@ public class RuleBasedBriefService {
     private static final Pattern VAGUE=Pattern.compile("\\b(asap|soon|modern|nice|simple|fast|easy|flexible|affordable|etc|maybe|similar|best|quickly|scalable|secure|professional|reasonable|intuitive|somehow|approximately)\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern EXPLICIT=Pattern.compile("\\b(must|shall|required|needs? to|we need|we want|i need|i want|please (?:build|create|add|include|deliver|provide))\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern UNCERTAIN=Pattern.compile("\\b(unless|except|if|either|or|might|could|should|optional|would|whether|depending)\\b",Pattern.CASE_INSENSITIVE);
-    private static final Pattern OUTPUT=Pattern.compile("\\b(include|build|create|develop|implement|provide|deliver|add|support|feature|enable|have|contain)\\b",Pattern.CASE_INSENSITIVE);
+    private static final Pattern OUTPUT=Pattern.compile("\\b(include|build|create|develop|implement|provide|deliver|add|support|feature|enable|allow|have|contain)\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern NEGATIVE=Pattern.compile("\\b(not|never|without|no|exclude|prohibit)\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern CONFLICT=Pattern.compile("^(.+?)\\s+(must|shall)\\s+(not\\s+)?(.+?)[.!]?$",Pattern.CASE_INSENSITIVE);
     private static final Pattern DIRECT_OUTPUT=Pattern.compile("\\b(?:we|i) (?:need|want) (?:a|an|the)\\s+\\S+",Pattern.CASE_INSENSITIVE);

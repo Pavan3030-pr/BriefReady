@@ -150,4 +150,16 @@ class ReviewEngineTest {
         var draft=service.generate(new BriefRequest("The app must include login. The app must not include login. The app must include login.",null,false));
         assertTrue(draft.confirmedRequirements().isEmpty());
     }
+    @Test void explicitUserCapabilityIsTraceableDeliverable(){
+        String source="The system must allow managers to assign tasks.";
+        var draft=service.generate(new BriefRequest(source,null,false));
+        assertEquals(java.util.List.of(source),draft.deliverables());
+        assertEquals(source,draft.deliverableEvidence().getFirst().quote());
+        assertEquals(draft.confirmedRequirements().getFirst(),draft.deliverableEvidence().getFirst());
+    }
+    @Test void prohibitedOrConditionalCapabilityIsNotDeliverable(){
+        var draft=service.generate(new BriefRequest("The system must not allow guests to edit tasks. The system must allow guests to view reports if approved.",null,false));
+        assertEquals(1,draft.confirmedRequirements().size());
+        assertTrue(draft.deliverables().isEmpty());
+    }
 }
