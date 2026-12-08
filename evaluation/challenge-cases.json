@@ -565,5 +565,113 @@
     "resolutionIssueContains": [
       "No conflicting statement was retired"
     ]
+  },
+  {
+    "id": "r1-demo-exact",
+    "category": "round1-alignment",
+    "source": "Build a modern five-page website ASAP. Include online payments. We will provide the content.",
+    "confirmed": [
+      "five-page website",
+      "Include online payments.",
+      "We will provide the content."
+    ],
+    "deliverables": [
+      "five-page website",
+      "Include online payments."
+    ],
+    "ambiguities": [
+      "modern",
+      "ASAP"
+    ],
+    "gate": "NEEDS_CLARIFICATION",
+    "questionContains": [
+      "calendar date",
+      "design or usability"
+    ]
+  },
+  {
+    "id": "r1-compound-imperatives",
+    "category": "round1-alignment",
+    "source": "Build a dashboard and add CSV exports.",
+    "confirmed": [
+      "Build a dashboard",
+      "add CSV exports."
+    ],
+    "deliverables": [
+      "Build a dashboard",
+      "add CSV exports."
+    ],
+    "ambiguities": []
+  },
+  {
+    "id": "r1-compound-conditional",
+    "category": "round1-alignment",
+    "source": "Build a dashboard and add CSV exports if approved.",
+    "confirmed": [],
+    "deliverables": [],
+    "ambiguities": [
+      "Build a dashboard and add CSV exports if approved."
+    ]
+  },
+  {
+    "id": "r1-ownership",
+    "category": "round1-alignment",
+    "source": "The client will supply the images. The developer must provide the source data. Build a catalogue.",
+    "confirmed": [
+      "The client will supply the images.",
+      "The developer must provide the source data.",
+      "Build a catalogue."
+    ],
+    "deliverables": [
+      "Build a catalogue."
+    ],
+    "ambiguities": []
+  },
+  {
+    "id": "r1-mixed-conditional",
+    "category": "round1-alignment",
+    "source": "Build a modern five-page website ASAP if budget permits.",
+    "confirmed": [],
+    "deliverables": [],
+    "ambiguities": [
+      "Build a modern five-page website ASAP if budget permits."
+    ]
+  },
+  {
+    "id": "r1-mixed-negation",
+    "category": "round1-alignment",
+    "source": "Do not build a modern five-page website ASAP.",
+    "confirmed": [],
+    "deliverables": [],
+    "ambiguities": [
+      "Do not build a modern five-page website ASAP."
+    ]
+  },
+  {
+    "id": "r1-mixed-conflict",
+    "category": "round1-alignment",
+    "source": "Build a modern five-page website ASAP. The site must have three pages.",
+    "confirmed": [],
+    "deliverables": [],
+    "minConflicts": 1,
+    "gate": "NEEDS_CLARIFICATION"
+  },
+  {
+    "id": "r1-mixed-equivalent",
+    "category": "round1-alignment",
+    "source": "Build a modern five-page website ASAP. The website must have 5 pages.",
+    "confirmed": [
+      "five-page website",
+      "The website must have 5 pages."
+    ],
+    "deliverables": [
+      "five-page website",
+      "The website must have 5 pages."
+    ],
+    "ambiguities": [
+      "modern",
+      "ASAP"
+    ],
+    "maxConflicts": 0
   }
 ]

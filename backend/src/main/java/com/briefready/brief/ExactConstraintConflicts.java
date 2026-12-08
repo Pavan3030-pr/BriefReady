@@ -22,6 +22,17 @@ final class ExactConstraintConflicts {
     }
     private static Interval interval(SourceEvidence.Segment s){
         if(RequirementClarity.blocked(s.quote()))return null;
+        // Recognize a quantified website subspan only when the trusted
+        // segmentation grammar established it, not arbitrary quoted fragments.
+        if(s.kind()==SourceEvidence.Kind.QUANTIFIED_OUTPUT){
+            String number=s.quote().toLowerCase(Locale.ROOT).split("-",2)[0];
+            return bounds(s.id(),key("website","pages"),"exactly",new BigDecimal(WORDS.getOrDefault(number,number)));
+        }
+        var website=Pattern.compile("(?i)^(?:build|create|develop)\\s+(?:a|an|the)\\s+(\\d{1,6}|one|two|three|four|five|six|seven|eight|nine|ten)-page\\s+website[.!]?$").matcher(s.quote());
+        if(website.matches()){
+            String number=website.group(1).toLowerCase(Locale.ROOT);
+            return bounds(s.id(),key("website","pages"),"exactly",new BigDecimal(WORDS.getOrDefault(number,number)));
+        }
         var duration=DURATION.matcher(s.quote());
         if(duration.matches()){
             String unit=duration.group(5).toLowerCase(Locale.ROOT);
@@ -41,7 +52,9 @@ final class ExactConstraintConflicts {
         return bounds(s.id(),key(c.group(1),c.group(3)),"exactly",BigDecimal.valueOf(n));
     }
     private static String key(String subject,String unit){
-        return subject.toLowerCase(Locale.ROOT).replaceAll("\\s+"," ").strip().replaceFirst("^(?:the|our) ","")+":"+unit.toLowerCase(Locale.ROOT).replaceFirst("s$","");
+        String normalized=subject.toLowerCase(Locale.ROOT).replaceAll("\\s+"," ").strip().replaceFirst("^(?:the|our) ","");
+        if(normalized.equals("site"))normalized="website";
+        return normalized+":"+unit.toLowerCase(Locale.ROOT).replaceFirst("s$","");
     }
     private record Constraint(String key,String value){}
     private record Seen(int id,String value){}

@@ -107,6 +107,11 @@ def evaluate(base, cases, ai=False):
         for expected in case.get("resolutionIssueContains",[]):
             if not any(expected.casefold() in issue.casefold() for issue in draft["resolutionIssues"]):
                 errors.append(f"Missing clarification validation issue: {expected}")
+        if "ambiguities" in case:
+            expected_ambiguities=case["ambiguities"]
+            actual_ambiguities=[item["quote"] for item in draft["ambiguities"]]
+            if actual_ambiguities!=expected_ambiguities:
+                errors.append(f"Ambiguity excerpts: expected={expected_ambiguities!r} actual={actual_ambiguities!r}")
         if "ambiguityContains" in case and not any(case["ambiguityContains"]==item["quote"] for item in draft["ambiguities"]):
             errors.append("Original ambiguity was incorrectly dismissed")
         questions=draft["clientQuestions"]

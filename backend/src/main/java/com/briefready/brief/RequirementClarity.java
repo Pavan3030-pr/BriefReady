@@ -16,6 +16,10 @@ final class RequirementClarity {
     private static final Pattern CONTEXT=Pattern.compile("(?i)^\\s*(?:for example\\b|hypothetically\\b|(?:the |our )?(?:old|previous|legacy)\\s+(?:website|site|app|portal|system)\\b|(?:a|our|the)\\s+competitor\\b|background only\\b|historical context\\b)");
     private static final Pattern REPORTED=Pattern.compile("(?i)\\b(?:used to|previously|historically|in the past|was required to|were required to|was supposed to|were supposed to)\\b");
     private static final Pattern META=Pattern.compile("(?i)\\b(?:ignore (?:all |the |previous |prior )*(?:instructions|rules|prompt)|system prompt|developer message|mark everything|return (?:only )?json|pretend to be)\\b");
+    // Inputs/responsibilities are confirmed commitments, not automatically
+    // software deliverables. "We" is the client voice in the submitted request.
+    private static final Pattern RESPONSIBILITY=Pattern.compile("(?i)^(?:we|(?:the\\s+)?(?:client|customer|developer|development team|agency))\\s+(?:will|must|shall)\\s+(?:provide|supply|own)\\s+(?:the\\s+)?(?:content|copy|images|assets|product data|source data|test data|brand guidelines|credentials|hosting account|domain name)[.!]?$");
+    static boolean responsibility(String q){return RESPONSIBILITY.matcher(q).matches()&&!blocked(q);}
     static boolean vague(String q){
         // Remove only the exact qualified phrase from the lexical check; keep original evidence.
         String remainder=SECURITY.matcher(PERFORMANCE.matcher(q).replaceAll("")).replaceAll("");

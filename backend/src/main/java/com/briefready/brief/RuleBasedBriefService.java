@@ -70,7 +70,7 @@ public class RuleBasedBriefService {
             boolean clear=!blocked.contains(s.id())&&clearCandidate(s,review);
             if(clear){
                 confirmed.add(s.evidence(q));
-                boolean output=!DECISION_LINE.matcher(q).matches()&&(label!=null?label.deliverable():OUTPUT.matcher(q).find()||DIRECT_OUTPUT.matcher(q).find());
+                boolean output=!RequirementClarity.responsibility(q)&&!DECISION_LINE.matcher(q).matches()&&(s.kind()==SourceEvidence.Kind.QUANTIFIED_OUTPUT||(label!=null?label.deliverable():OUTPUT.matcher(q).find()||DIRECT_OUTPUT.matcher(q).find()));
                 if(output&&!NEGATIVE.matcher(q).find())deliverables.putIfAbsent(q,s.evidence(q));
             } else {
                 String reason=blocked.contains(s.id())?"Potential conflict — resolve before confirming."
@@ -124,7 +124,8 @@ public class RuleBasedBriefService {
     }
     private static boolean clearCandidate(SourceEvidence.Segment s,Optional<AiReviewClient.Review> review){
         String q=s.quote();
-        if(RequirementClarity.blocked(q))return false;
+        if(s.kind()==SourceEvidence.Kind.VAGUE_QUALIFIER||RequirementClarity.blocked(q))return false;
+        if(s.kind()==SourceEvidence.Kind.QUANTIFIED_OUTPUT||RequirementClarity.responsibility(q))return true;
         var label=review.map(r->r.labels().get(s.id())).orElse(null);
         return DECISION_LINE.matcher(q).matches()?DecisionLedger.validDecision(q):
             label!=null?label.clear():EXPLICIT.matcher(q).find()||IMPERATIVE.matcher(q).find();
