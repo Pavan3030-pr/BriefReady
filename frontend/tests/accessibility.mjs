@@ -37,7 +37,7 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     const page=await ctx.newPage();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin);
-    await wait(page.getByRole('heading',{name:'Clarity before commitment.'}));
+    await wait(page.getByRole('heading',{name:'Review client requests.'}));
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(()=>document.activeElement?.textContent?.trim()),'Skip to main content',name+' skip link');
     await page.keyboard.press('Enter');
@@ -85,7 +85,7 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     await audit(page,name,'320px workspace');
     await page.screenshot({path:'test-results/accessibility-'+name+'-320.png',fullPage:true});
     await page.getByRole('link',{name:'Home',exact:true}).click();
-    await wait(page.getByRole('heading',{name:'Clarity before commitment.'}));
+    await wait(page.getByRole('heading',{name:'Review client requests.'}));
     await assertReflow(page,name+' landing overflow at 320');
     await audit(page,name,'320px landing');
     assert.deepEqual(errors,[],name+' runtime errors');

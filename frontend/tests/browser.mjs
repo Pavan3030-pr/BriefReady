@@ -23,7 +23,7 @@ async function noOverflow(p){
 }
 try{
   await page.goto(origin);
-  await wait(page.getByRole('heading',{name:'Clarity before commitment.'}));
+  await wait(page.getByRole('heading',{name:'Review client requests.'}));
   await noOverflow(page);
   await page.screenshot({path:'test-results/landing-desktop.png',fullPage:true});
   await page.getByRole('link',{name:'Open workspace',exact:true}).click();
@@ -128,7 +128,7 @@ try{
   await tab('Ambiguities').click();
   await wait(page.getByText('Make it modern.',{exact:true}));
   await page.getByRole('link',{name:'Home',exact:true}).click();
-  await wait(page.getByRole('heading',{name:'Clarity before commitment.'}));
+  await wait(page.getByRole('heading',{name:'Review client requests.'}));
   await page.getByRole('link',{name:'Open workspace',exact:true}).click();
   await wait(page.getByRole('heading',{name:'Project brief',exact:true}));
   assert.equal(await page.getByLabel('Original client request').inputValue(),input);
