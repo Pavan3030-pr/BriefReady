@@ -164,3 +164,6 @@ scripts/      Release, evaluation and performance verification
 docs/         Application screenshots
 .github/      CI, security and public verification workflows
 ```
+
+### Source recovery
+The workspace supports explicit portable JSON source checkpoints. Save the original request and client answers, reopen the file to preview, then restore and generate a fresh review. The file contains private source text, not generated findings, reviewer edits or AI consent. Restoring clears previous findings and selections and turns external AI off. No automatic local storage, server persistence or upload is used.

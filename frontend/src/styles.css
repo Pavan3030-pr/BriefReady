@@ -175,3 +175,14 @@ main[tabindex="-1"]:focus{outline:none}
 /* Keep text actions readable during request-state transitions, including disabled states. */
 .text-link[type="button"]{opacity:1;transition:none;color:#624975}
 .text-link[type="button"]:disabled{opacity:1;color:#625e67;cursor:not-allowed}
+
+
+.checkpoint-panel{margin-top:16px;border-top:1px solid var(--line);padding-top:12px;min-width:0}
+.checkpoint-panel summary{font-size:13px;font-weight:650;cursor:pointer;color:var(--ink)}
+.checkpoint-panel p{margin:9px 0;line-height:1.5}
+.checkpoint-panel label{margin:12px 0 6px}
+.checkpoint-panel input[type=file]{width:100%;max-width:100%;font:inherit;font-size:12px;color:var(--ink)}
+.checkpoint-preview{margin-top:12px;border:1px solid var(--line);border-radius:6px;padding:12px;min-width:0;overflow-wrap:anywhere}
+.checkpoint-preview strong{font-size:13px}
+.checkpoint-preview pre{font:inherit;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;padding:8px;background:#f4f1ec;border-radius:4px}
+.checkpoint-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}

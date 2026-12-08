@@ -3,6 +3,7 @@ import type {FormEvent,ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {generateBrief,type BriefDraft,type EvidenceItem,type Resolution,type ConflictChoice,type CriterionLink} from './api';
+import {encodeCheckpoint,decodeCheckpoint,MAX_CHECKPOINT_BYTES,type SourceCheckpoint} from './checkpoint';
 import './styles.css';
 
 const EXAMPLE='We need a customer portal. The portal must include a contact form. The portal must allow customers to download invoices. The portal must include login. The portal must not include login. Make it modern and fast. Budget is flexible. Deadline soon.';
@@ -108,6 +109,8 @@ function Workspace(){
  const [conflictChoices,setConflictChoices]=useState<ConflictChoice[]>([]),[criterionLinks,setCriterionLinks]=useState<CriterionLink[]>([]);
  const [exportFormat,setExportFormat]=useState<'txt'|'rtf'>('txt');
  const [printContent,setPrintContent]=useState<string|null>(null);
+ const [pendingCheckpoint,setPendingCheckpoint]=useState<SourceCheckpoint|null>(null);
+ const importSequence=useRef(0);
  const current=!!draft&&draft.originalRequest===request&&draft.clarification===clarification;
  useEffect(()=>{const clear=()=>setPrintContent(null);window.addEventListener('afterprint',clear);return()=>window.removeEventListener('afterprint',clear)},[]);
  const c=counts(draft);
@@ -127,8 +130,33 @@ function Workspace(){
   setLinks(safe&&draft?draft.resolvedAmbiguities.map(r=>({requestStart:r.original.start,clarificationStart:r.answer.start})):[]);
   setConflictChoices([]);setCriterionLinks([]);
  };
- function loadExample(){if((request||draft)&&!window.confirm('Replace the current request and draft with the example?'))return;setRequest(EXAMPLE);setClarification('');setDraft(null);setSelected(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setDirty(false);setError('');setNotice('Example loaded. Select Generate review to analyze it.');}
- function reset(){if((request||draft)&&!window.confirm('Clear this session and start a new brief?'))return;setRequest('');setClarification('');setAllowAi(false);setDraft(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setSelected(null);setDirty(false);setError('');setNotice('');setActive('confirmed');}
+ function clearCheckpoint(){importSequence.current++;setPendingCheckpoint(null);}
+ function saveCheckpoint(){
+  if(busy||!request.trim())return;
+  const url=URL.createObjectURL(new Blob([encodeCheckpoint(request,clarification)],{type:'application/json;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='briefready-source.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  setNotice('Source checkpoint downloaded. Keep it private; it contains original client text.');setError('');
+ }
+ async function previewCheckpoint(file:File|undefined){
+  clearCheckpoint();const sequence=importSequence.current;
+  if(!file||busy)return;
+  setError('');setNotice('');
+  try{
+   if(file.size>MAX_CHECKPOINT_BYTES)throw new Error('Source checkpoint exceeds 128 KiB.');
+   const parsed=decodeCheckpoint(await file.text());
+   if(sequence===importSequence.current)setPendingCheckpoint(parsed);
+  }catch(err){if(sequence===importSequence.current)setError(err instanceof Error?err.message:'Unable to read source checkpoint.')}
+ }
+ function restoreCheckpoint(){
+  if(!pendingCheckpoint||busy||requestInFlight.current)return;
+  if((request||draft)&&!window.confirm('Replace the workspace with this checkpoint? Generated findings, reviewer edits, selections and AI consent will be cleared.'))return;
+  setRequest(pendingCheckpoint.request);setClarification(pendingCheckpoint.clarification);setAllowAi(false);
+  setDraft(null);setDirty(false);setSelected(null);setChecked([]);setLinks([]);setConflictChoices([]);setCriterionLinks([]);
+  setActive('confirmed');setPrintContent(null);clearCheckpoint();setError('');
+  setNotice('Source restored. Generate a fresh review when ready. External AI remains off.');
+ }
+ function loadExample(){if((request||draft)&&!window.confirm('Replace the current request and draft with the example?'))return;clearCheckpoint();setRequest(EXAMPLE);setClarification('');setDraft(null);setSelected(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setDirty(false);setError('');setNotice('Example loaded. Select Generate review to analyze it.');}
+ function reset(){if((request||draft)&&!window.confirm('Clear this session and start a new brief?'))return;clearCheckpoint();setRequest('');setClarification('');setAllowAi(false);setDraft(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setSelected(null);setDirty(false);setError('');setNotice('');setActive('confirmed');}
  async function review(e?:FormEvent,choices=conflictChoices,criteria=criterionLinks){e?.preventDefault();if(!request.trim()||busy||requestInFlight.current)return;if((dirty||checked.length>0)&&!window.confirm('Regenerating replaces draft edits and checklist selections. Continue?'))return;
   requestInFlight.current=true;setBusy(true);setError('');setNotice('');
   try{const next=await generateBrief(request,clarification,allowAi,links,choices,criteria);setDraft(next);setFocusResults(true);setDirty(false);setSelected(null);setChecked([]);setNotice(next.generationNote);setActive(next.confirmedRequirements.length?'confirmed':next.ambiguities.length?'ambiguities':'decisions');
@@ -195,6 +223,17 @@ function Workspace(){
       <label className="consent"><input type="checkbox" checked={allowAi} disabled={busy} onChange={e=>setAllowAi(e.target.checked)}/><span><strong>Enable AI-assisted review</strong><small>Send source text to Groq. Avoid confidential information. Rule-based review works without this.</small></span></label>
       <button className="button primary full" type="submit" disabled={!request.trim()||busy}>{busy?<><span className="spinner"/> Reviewing request…</>:<><Icon name="spark"/> {draft?'Regenerate review':'Generate review'} <Icon name="arrow" size={16}/></>}</button>
      </form>
+     <details className="checkpoint-panel"><summary>Project source checkpoint</summary>
+      <p className="tiny muted">Save or restore original client text as a private JSON file. No automatic storage or upload. Generated findings and reviewer edits are not included.</p>
+      <button className="button secondary small" type="button" disabled={busy||!request.trim()} onClick={saveCheckpoint}><Icon name="download" size={15}/> Save source checkpoint</button>
+      <label htmlFor="checkpoint-file">Choose checkpoint to preview</label>
+      <input id="checkpoint-file" type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void previewCheckpoint(file)}}/>
+      {pendingCheckpoint&&<div className="checkpoint-preview" role="region" aria-label="Checkpoint preview"><strong>Source preview · not yet restored</strong>
+       <p className="tiny">Original request · {pendingCheckpoint.request.length.toLocaleString()} characters</p><pre>{pendingCheckpoint.request}</pre>
+       <p className="tiny">Client answers · {pendingCheckpoint.clarification.length.toLocaleString()} characters</p><pre>{pendingCheckpoint.clarification||'No client answers.'}</pre>
+       <div className="checkpoint-actions"><button className="button secondary small" type="button" disabled={busy} onClick={clearCheckpoint}>Cancel preview</button><button className="button primary small" type="button" disabled={busy} onClick={restoreCheckpoint}>Restore source</button></div>
+      </div>}
+     </details>
      {selected&&draft&&<div ref={inspector} tabIndex={-1} className="evidence-inspector" role="region" aria-label="Source evidence"><div className="panel-heading"><div><Icon name="link" size={16}/><h2>EvidenceLock</h2></div><button type="button" className="text-link" onClick={()=>{setSelected(null);evidenceTrigger.current?.focus();}}>Close</button></div><p className="tiny muted">{selected.source==='REQUEST'?'Original request':'Client clarification'} · Characters {selected.start}–{selected.end}</p><SourceHighlight text={selected.source==='REQUEST'?draft.originalRequest:draft.clarification} item={selected}/></div>}
     </aside>
     <section className="review-panel" aria-label="Review results" aria-busy={busy}><div className="result-anchor" ref={resultRef} tabIndex={-1} role="region" aria-label="Review results summary"/>
