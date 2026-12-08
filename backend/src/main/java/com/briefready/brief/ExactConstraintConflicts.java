@@ -12,19 +12,33 @@ final class ExactConstraintConflicts {
     private static final Pattern OWNER=Pattern.compile("(?i)^(?:final approver|approver|sign-off by)\\s*(?:is|:|=)\\s*([a-z][a-z .'-]{2,80})[.!]?$");
     private static final Pattern MONEY=Pattern.compile("(?i)^(?:budget|approved cost)\\s*(?:is|:|=|of)\\s*(?:(₹|\\$|€|£|INR|USD|EUR|GBP)\\s*([0-9]{1,12}(?:,[0-9]{3})*(?:\\.[0-9]{1,2})?)|([0-9]{1,12}(?:,[0-9]{3})*(?:\\.[0-9]{1,2})?)\\s*(INR|USD|EUR|GBP|rupees))[.!]?$");
     private static final Pattern RANGE=Pattern.compile("(?i)^(.+?)\\s+(?:must|shall)\\s+(?:have|include|contain|consist of)\\s+(at least|at most|exactly)\\s+(\\d{1,6})\\s+(pages?|screens?|modules?|reports?|sections?)[.!]?$");
-    private record Interval(int id,String key,int low,int high){}
+    private static final Pattern DURATION=Pattern.compile("(?i)^(.+?)\\s+(?:must|shall)\\s+(respond|load|complete)\\s+(?:in\\s+)?(within|at most|at least|exactly)\\s+(\\d{1,8}(?:\\.\\d{1,3})?)\\s*(ms|milliseconds?|seconds?|minutes?)[.!]?$");
+    private record Interval(int id,String key,BigDecimal low,BigDecimal high){}
+    private static Interval bounds(int id,String key,String op,BigDecimal n){
+        return new Interval(id,key,op.equals("at most")||op.equals("within")?BigDecimal.ZERO:n,op.equals("at least")?null:n);
+    }
+    private static boolean disjoint(Interval a,Interval b){
+        return (a.high()!=null&&a.high().compareTo(b.low())<0)||(b.high()!=null&&b.high().compareTo(a.low())<0);
+    }
     private static Interval interval(SourceEvidence.Segment s){
+        if(RequirementClarity.blocked(s.quote()))return null;
+        var duration=DURATION.matcher(s.quote());
+        if(duration.matches()){
+            String unit=duration.group(5).toLowerCase(Locale.ROOT);
+            var factor=unit.startsWith("min")?BigDecimal.valueOf(60000):unit.startsWith("sec")?BigDecimal.valueOf(1000):BigDecimal.ONE;
+            return bounds(s.id(),key(duration.group(1),"duration-"+duration.group(2).toLowerCase(Locale.ROOT)),duration.group(3).toLowerCase(Locale.ROOT),new BigDecimal(duration.group(4)).multiply(factor));
+        }
         var r=RANGE.matcher(s.quote());
         if(r.matches()){
             int n=Integer.parseInt(r.group(3));
             String op=r.group(2).toLowerCase(Locale.ROOT);
-            return new Interval(s.id(),key(r.group(1),r.group(4)),op.equals("at most")?0:n,op.equals("at least")?Integer.MAX_VALUE:n);
+            return bounds(s.id(),key(r.group(1),r.group(4)),op,BigDecimal.valueOf(n));
         }
         var c=COUNT.matcher(s.quote());
         if(!c.matches())return null;
         String v=c.group(2).toLowerCase(Locale.ROOT);
         int n=Integer.parseInt(WORDS.getOrDefault(v,v));
-        return new Interval(s.id(),key(c.group(1),c.group(3)),n,n);
+        return bounds(s.id(),key(c.group(1),c.group(3)),"exactly",BigDecimal.valueOf(n));
     }
     private static String key(String subject,String unit){
         return subject.toLowerCase(Locale.ROOT).replaceAll("\\s+"," ").strip().replaceFirst("^(?:the|our) ","")+":"+unit.toLowerCase(Locale.ROOT).replaceFirst("s$","");
@@ -34,27 +48,20 @@ final class ExactConstraintConflicts {
     static List<AiReviewClient.Pair> find(List<SourceEvidence.Segment> segments){
         var groups=new LinkedHashMap<String,List<Seen>>();
         for(var segment:segments){
+            if(RequirementClarity.blocked(segment.quote()))continue;
             var constraint=classify(segment.quote());
             if(constraint!=null)groups.computeIfAbsent(constraint.key(),k->new ArrayList<>()).add(new Seen(segment.id(),constraint.value()));
         }
         var pairs=new LinkedHashSet<AiReviewClient.Pair>();
-        for(var group:groups.values()){
-            if(group.size()<2)continue;
-            var first=group.getFirst();
-            var different=group.stream().filter(s->!s.value().equals(first.value())).findFirst();
-            if(different.isEmpty())continue;
-            // Each inconsistent statement is paired with a genuinely different value.
-            for(var item:group){
-                var other=item.value().equals(first.value())?different.get():first;
-                pairs.add(new AiReviewClient.Pair(Math.min(item.id(),other.id()),Math.max(item.id(),other.id())));
-            }
+        // Complete internal graph; the service emits bounded witnesses only after resolution.
+        for(var group:groups.values())for(int i=0;i<group.size();i++)for(int j=i+1;j<group.size();j++){
+            var a=group.get(i);var b=group.get(j);
+            if(!a.value().equals(b.value()))pairs.add(new AiReviewClient.Pair(a.id(),b.id()));
         }
-        // One incompatible witness per excerpt keeps the response bounded.
         var intervals=segments.stream().map(ExactConstraintConflicts::interval).filter(Objects::nonNull).toList();
-        for(var a:intervals)for(var b:intervals){
-            if(a.key().equals(b.key())&&(a.high()<b.low()||b.high()<a.low())){
-                pairs.add(new AiReviewClient.Pair(Math.min(a.id(),b.id()),Math.max(a.id(),b.id())));break;
-            }
+        for(int i=0;i<intervals.size();i++)for(int j=i+1;j<intervals.size();j++){
+            var a=intervals.get(i);var b=intervals.get(j);
+            if(a.key().equals(b.key())&&disjoint(a,b))pairs.add(new AiReviewClient.Pair(a.id(),b.id()));
         }
         return List.copyOf(pairs);
     }

@@ -1261,5 +1261,136 @@
     "resolutionIssueContains": [
       "link was not validated"
     ]
+  },
+  {
+    "id": "m114-range-conflict",
+    "category": "advanced-conflict",
+    "source": "The portal must have at least 5 pages. The portal must have at most 3 pages.",
+    "confirmed": [],
+    "deliverables": [],
+    "minConflicts": 1
+  },
+  {
+    "id": "m114-range-compatible",
+    "category": "advanced-conflict",
+    "source": "The portal must have at least 3 pages. The portal must have at most 5 pages.",
+    "confirmed": [
+      "The portal must have at least 3 pages.",
+      "The portal must have at most 5 pages."
+    ],
+    "deliverables": [
+      "The portal must have at least 3 pages.",
+      "The portal must have at most 5 pages."
+    ],
+    "maxConflicts": 0
+  },
+  {
+    "id": "m114-duration-conflict",
+    "category": "advanced-conflict",
+    "source": "The API must respond within 200 ms. The API must respond in at least 1 second.",
+    "confirmed": [],
+    "deliverables": [],
+    "minConflicts": 1
+  },
+  {
+    "id": "m114-duration-equal",
+    "category": "advanced-conflict",
+    "source": "The API must respond in exactly 1000 ms. The API must respond in exactly 1 second.",
+    "confirmed": [
+      "The API must respond in exactly 1000 ms.",
+      "The API must respond in exactly 1 second."
+    ],
+    "deliverables": [],
+    "maxConflicts": 0
+  },
+  {
+    "id": "m114-duration-different-operation",
+    "category": "advanced-conflict",
+    "source": "The API must respond in exactly 1000 ms. The API must load in exactly 2 seconds.",
+    "confirmed": [
+      "The API must respond in exactly 1000 ms.",
+      "The API must load in exactly 2 seconds."
+    ],
+    "deliverables": [],
+    "maxConflicts": 0
+  },
+  {
+    "id": "m114-duration-compatible",
+    "category": "advanced-conflict",
+    "source": "The API must respond within 2 seconds. The API must respond in at least 1000 ms.",
+    "confirmed": [
+      "The API must respond within 2 seconds.",
+      "The API must respond in at least 1000 ms."
+    ],
+    "deliverables": [],
+    "maxConflicts": 0
+  },
+  {
+    "id": "m114-normalized-subject",
+    "category": "advanced-conflict",
+    "source": "The portal must have exactly 3 pages. Our portal must have at least 5 pages.",
+    "confirmed": [],
+    "deliverables": [],
+    "minConflicts": 1
+  },
+  {
+    "id": "m114-different-units",
+    "category": "advanced-conflict",
+    "source": "The portal must have exactly 3 pages. The portal must have at least 5 reports.",
+    "confirmed": [
+      "The portal must have exactly 3 pages.",
+      "The portal must have at least 5 reports."
+    ],
+    "deliverables": [
+      "The portal must have exactly 3 pages.",
+      "The portal must have at least 5 reports."
+    ],
+    "maxConflicts": 0
+  },
+  {
+    "id": "m114-complete-group",
+    "category": "advanced-conflict",
+    "source": "The portal must have exactly 5 pages. The portal must have exactly 3 pages. The portal must have exactly 7 pages.",
+    "clarification": "The portal must have exactly 5 pages.",
+    "confirmed": [
+      "The portal must have exactly 5 pages."
+    ],
+    "deliverables": [
+      "The portal must have exactly 5 pages."
+    ],
+    "maxConflicts": 0,
+    "resolvedConflicts": 2,
+    "conflictChoices": [
+      {
+        "keptStart": 0,
+        "supersededStart": 38,
+        "clarificationStart": 0
+      },
+      {
+        "keptStart": 0,
+        "supersededStart": 76,
+        "clarificationStart": 0
+      }
+    ]
+  },
+  {
+    "id": "m114-incomplete-group",
+    "category": "advanced-conflict",
+    "source": "The portal must have exactly 5 pages. The portal must have exactly 3 pages. The portal must have exactly 7 pages.",
+    "clarification": "The portal must have exactly 5 pages.",
+    "confirmed": [],
+    "deliverables": [],
+    "minConflicts": 1,
+    "resolvedConflicts": 0,
+    "resolutionIssueContains": [
+      "No conflicting statement was retired"
+    ],
+    "conflictChoices": [
+      {
+        "keptStart": 0,
+        "supersededStart": 38,
+        "clarificationStart": 0
+      }
+    ]
   }
 ]

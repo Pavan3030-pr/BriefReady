@@ -77,6 +77,8 @@ def evaluate(base, cases, ai=False):
             errors.append("Incorrect readiness gate")
         if case.get("dependency") and not any(x.startswith("dependency-") for x in decisions):
             errors.append("Dependency not flagged")
+        if "resolvedConflicts" in case and len(draft["resolvedConflicts"])!=case["resolvedConflicts"]:
+            errors.append("Unexpected resolved conflict count")
         if "resolved" in case and len(draft["resolvedAmbiguities"])!=case["resolved"]:
             errors.append("Incorrect clarification resolution count")
         for expected in case.get("resolutionIssueContains",[]):

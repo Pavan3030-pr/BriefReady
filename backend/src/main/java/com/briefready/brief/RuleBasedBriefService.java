@@ -30,21 +30,31 @@ public class RuleBasedBriefService {
             boolean negative=match.group(3)!=null;
             (negative?negatives:positives).computeIfAbsent(key,k->new ArrayList<>()).add(s.id());
         }
-        // Pair every conflicting duplicate at least once without quadratic cross-products.
+        // Complete internal contradiction graph, including conflicting duplicates.
         for(var entry:positives.entrySet()){
             var opposite=negatives.get(entry.getKey());
             if(opposite==null)continue;
-            for(int id:entry.getValue())pairs.add(new AiReviewClient.Pair(Math.min(id,opposite.getFirst()),Math.max(id,opposite.getFirst())));
-            for(int id:opposite)pairs.add(new AiReviewClient.Pair(Math.min(id,entry.getValue().getFirst()),Math.max(id,entry.getValue().getFirst())));
+            for(int a:entry.getValue())for(int b:opposite)
+                pairs.add(new AiReviewClient.Pair(Math.min(a,b),Math.max(a,b)));
         }
         pairs.addAll(ExactConstraintConflicts.find(segments));
         var deterministic=Set.copyOf(pairs);
         review.ifPresent(r->pairs.addAll(r.conflicts()));
         var resolution=ConflictResolution.apply(segments,deterministic,pairs,input.conflictChoices(),x->clearCandidate(x,review));
         pairs.removeIf(p->resolution.retired().contains(p.first())||resolution.retired().contains(p.second()));
+        // Publish a bounded witness per affected excerpt, preferring request-request
+        // edges so clients can select original statements. Keep the complete graph above.
+        var witnesses=new LinkedHashSet<AiReviewClient.Pair>();
+        var covered=new HashSet<Integer>();
+        var ordered=pairs.stream().sorted(Comparator.comparingInt((AiReviewClient.Pair p)->
+            segments.get(p.first()).source().equals("REQUEST")&&segments.get(p.second()).source().equals("REQUEST")?0:1)
+            .thenComparingInt(AiReviewClient.Pair::first).thenComparingInt(AiReviewClient.Pair::second)).toList();
+        for(var p:ordered)if(!covered.contains(p.first())||!covered.contains(p.second())){
+            witnesses.add(p);covered.add(p.first());covered.add(p.second());
+        }
         var blocked=new HashSet<Integer>();
         var conflicts=new ArrayList<BriefDraft.Conflict>();
-        for(var pair:pairs){
+        for(var pair:witnesses){
             var a=segments.get(pair.first());var b=segments.get(pair.second());
             blocked.add(a.id());blocked.add(b.id());
             String question="Which requirement takes precedence: “"+a.quote()+"” or “"+b.quote()+"”?";
