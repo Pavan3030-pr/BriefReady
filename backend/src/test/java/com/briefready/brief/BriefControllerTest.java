@@ -40,4 +40,20 @@ class BriefControllerTest {
             .content("{\"request\":\"The site must have chat if budget permits.\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.confirmedRequirements").isEmpty());
     }
+    @Test void malformedErrorDoesNotEchoUserText() throws Exception {
+        mvc.perform(post("/api/v1/briefs").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"request\":\"private sample\",\"unexpected\":true}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_JSON"))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private sample"))));
+    }
+    @Test void trailingJsonRejected() throws Exception {
+        mvc.perform(post("/api/v1/briefs").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"request\":\"Build a dashboard.\"} {}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_JSON"));
+    }
+    @Test void excessiveExcerptsRejected() throws Exception {
+        mvc.perform(post("/api/v1/briefs").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"request\":\""+ "Build a page. ".repeat(201)+"\"}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("TOO_MANY_EXCERPTS"));
+    }
 }

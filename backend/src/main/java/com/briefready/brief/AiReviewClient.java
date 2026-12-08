@@ -4,18 +4,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import java.net.URI;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component
 public class AiReviewClient {
     record Label(boolean clear, boolean deliverable) {}
     record Pair(int first,int second) {}
     record Review(Map<Integer,Label> labels,List<Pair> conflicts) {}
+    private static final Logger LOG=LoggerFactory.getLogger(AiReviewClient.class);
+    private static final Duration PROVIDER_DEADLINE=Duration.ofSeconds(9);
+    private static final int MAX_RESPONSE_BYTES=200_000;
     private final ObjectMapper json;
     private final String key,model;
     private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
@@ -60,7 +65,8 @@ public class AiReviewClient {
             return Optional.of(intersect(candidate.get(),verified.get()));
         } catch(InterruptedException ex) {
             Thread.currentThread().interrupt();return Optional.empty();
-        } catch(Exception ex) { return Optional.empty(); }
+        } catch(TimeoutException ex) { LOG.debug("AI review fallback: deadline exceeded"); return Optional.empty(); }
+        catch(Exception ex) { LOG.debug("AI review fallback: provider or response validation failure"); return Optional.empty(); }
         finally {slots.release();}
     }
     private Optional<Review> classify(Object data,String instruction,int count) throws Exception {
@@ -70,16 +76,14 @@ public class AiReviewClient {
                 "messages",List.of(Map.of("role","system","content",instruction),
                     Map.of("role","user","content",json.writeValueAsString(data))));
             var request=HttpRequest.newBuilder(URI.create("https://api.groq.com/openai/v1/chat/completions"))
-                .timeout(Duration.ofSeconds(9)).header("Authorization","Bearer "+key)
+                .timeout(PROVIDER_DEADLINE).header("Authorization","Bearer "+key)
                 .header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
-            var response=http.send(request,HttpResponse.BodyHandlers.ofInputStream());
-            byte[] bytes;
-            try(InputStream stream=response.body()){
-                if(response.statusCode()!=200)return Optional.empty();
-                bytes=stream.readNBytes(200001);
+            var response=BoundedHttpResponse.send(http,request,MAX_RESPONSE_BYTES,PROVIDER_DEADLINE);
+            if(response.statusCode()!=200){
+                LOG.debug("AI review fallback: provider HTTP status {}",response.statusCode());
+                return Optional.empty();
             }
-            if(bytes.length>200000)return Optional.empty();
-            var content=json.readTree(new String(bytes,StandardCharsets.UTF_8)).path("choices").path(0).path("message").path("content");
+            var content=json.readTree(new String(response.body(),StandardCharsets.UTF_8)).path("choices").path(0).path("message").path("content");
             if(!content.isTextual()) return Optional.empty();
             return Optional.of(parse(json.readTree(content.asText()),count));
     }

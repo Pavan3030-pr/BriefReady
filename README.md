@@ -51,3 +51,6 @@ AI-assisted mode uses two independently prompted classification passes on the sa
 
 ### Product interface
 The original BriefReady visual system uses light warm-stone surfaces, restrained plum accents, consistent typography and a work-focused review layout. The workspace groups source material, evidence inspection, summary navigation, decision priorities and editable findings. Desktop uses an internal review rail, tablet/mobile use wrapping navigation, and summary buttons select the corresponding real review section. No copied reference layout or external visual assets. Automated layout checks cover 360, 390, 768, 1024 and 1440px; manual visual and accessibility verification remain required.
+
+### Backend reliability
+The API accepts at most 200 sentence/line excerpts and uses stable sanitized error codes for invalid JSON, invalid input and excessive segmentation. Each external AI response is limited to 200,000 bytes with a complete nine-second deadline per inference pass; incomplete requests are cancelled. Fallback logs contain only generic categories or HTTP status, never request content, credentials or provider response text.
