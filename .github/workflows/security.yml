@@ -1,0 +1,38 @@
+name: BriefReady security
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit locked frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high
+  image-and-secret-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build deployable image
+        run: docker build -t briefready:security .
+      - name: Export image without granting scanner Docker socket access
+        run: docker save briefready:security -o /tmp/briefready-image.tar
+      - name: Scan repository for exposed credentials
+        run: |
+          docker run --rm -v "$PWD:/scan:ro" aquasec/trivy:0.76.0 fs --scanners secret --exit-code 1 --severity HIGH,CRITICAL --skip-dirs /scan/.git /scan
+      - name: Scan production image for known vulnerabilities
+        if: always()
+        run: |
+          test -f /tmp/briefready-image.tar
+          docker run --rm -v /tmp/briefready-image.tar:/image.tar:ro aquasec/trivy:0.76.0 image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1

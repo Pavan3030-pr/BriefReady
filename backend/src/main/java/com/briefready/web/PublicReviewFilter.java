@@ -7,6 +7,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -15,16 +17,25 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class PublicReviewFilter extends OncePerRequestFilter {
     static final int MAX_BODY=128*1024;
-    private final WindowLimiter limiter;
+    private final WindowLimiter limiter,globalLimiter;
+    private final Semaphore inFlight;
     private final boolean trustForwarded;
+    public PublicReviewFilter(int limit,boolean trustForwarded){this(limit,trustForwarded,240,16);}
+    @Autowired
     public PublicReviewFilter(@Value("${briefready.request-limit:60}") int limit,
-                              @Value("${briefready.trust-forwarded:false}") boolean trustForwarded){
+                              @Value("${briefready.trust-forwarded:false}") boolean trustForwarded,
+                              @Value("${briefready.global-request-limit:240}") int globalLimit,
+                              @Value("${briefready.max-inflight-reviews:16}") int concurrentLimit){
         this.limiter=new WindowLimiter(Math.max(1,limit),4096,Clock.systemUTC());
+        this.globalLimiter=new WindowLimiter(Math.max(1,globalLimit),1,Clock.systemUTC());
+        this.inFlight=new Semaphore(Math.max(1,concurrentLimit));
         this.trustForwarded=trustForwarded;
     }
     @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)
         throws ServletException,IOException {
         res.setHeader("X-Content-Type-Options","nosniff");
+        res.setHeader("Strict-Transport-Security","max-age=31536000");
+        res.setHeader("Cross-Origin-Resource-Policy","same-origin");
         res.setHeader("X-Frame-Options","DENY");
         res.setHeader("Referrer-Policy","no-referrer");
         res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
@@ -32,7 +43,7 @@ public class PublicReviewFilter extends OncePerRequestFilter {
         if(req.getRequestURI().startsWith("/api/"))res.setHeader("Cache-Control","no-store");
         if(!"/api/v1/briefs".equals(req.getRequestURI())||!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
         String fetchSite=req.getHeader("Sec-Fetch-Site");
-        if("cross-site".equalsIgnoreCase(fetchSite)){reject(res,403,"Cross-site review requests are not accepted.");return;}
+        if("cross-site".equalsIgnoreCase(fetchSite)||"same-site".equalsIgnoreCase(fetchSite)){reject(res,403,"Cross-site review requests are not accepted.");return;}
         String contentType=req.getContentType();
         if(contentType==null||!contentType.split(";",2)[0].trim().equalsIgnoreCase("application/json")){
             reject(res,415,"Send the request as application/json.");return;
@@ -45,9 +56,17 @@ public class PublicReviewFilter extends OncePerRequestFilter {
             if(header!=null&&!header.isBlank()&&header.length()<512)client=header.split(",")[0].trim();
         }
         if(!limiter.allow(client)){res.setHeader("Retry-After","60");reject(res,429,"Too many reviews. Please retry in a minute.");return;}
-        byte[] body=req.getInputStream().readNBytes(MAX_BODY+1);
-        if(body.length>MAX_BODY){reject(res,413,"Request body is too large.");return;}
-        chain.doFilter(new CachedBody(req,body),res);
+        if(!globalLimiter.allow("global")){
+            res.setHeader("Retry-After","60");reject(res,429,"Service request budget reached. Please retry in a minute.");return;
+        }
+        if(!inFlight.tryAcquire()){
+            res.setHeader("Retry-After","2");reject(res,503,"Review service is busy. Please retry shortly.");return;
+        }
+        try {
+            byte[] body=req.getInputStream().readNBytes(MAX_BODY+1);
+            if(body.length>MAX_BODY){reject(res,413,"Request body is too large.");return;}
+            chain.doFilter(new CachedBody(req,body),res);
+        }finally{inFlight.release();}
     }
     private static void reject(HttpServletResponse response,int status,String message)throws IOException{
         response.setStatus(status);response.setContentType("application/json");

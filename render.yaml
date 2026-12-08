@@ -11,3 +11,11 @@ services:
         value: openai/gpt-oss-120b
       - key: BRIEFREADY_REQUEST_LIMIT
         value: 60
+      - key: BRIEFREADY_GLOBAL_REQUEST_LIMIT
+        value: 240
+      - key: BRIEFREADY_MAX_INFLIGHT_REVIEWS
+        value: 16
+      - key: BRIEFREADY_AI_REVIEWS_PER_MINUTE
+        value: 6
+      - key: BRIEFREADY_AI_REVIEWS_PER_DAY
+        value: 120

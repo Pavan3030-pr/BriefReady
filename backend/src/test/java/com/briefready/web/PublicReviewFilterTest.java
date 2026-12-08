@@ -46,4 +46,35 @@ class PublicReviewFilterTest {
         var limiter=new PublicReviewFilter.WindowLimiter(2,1,Clock.fixed(Instant.EPOCH,ZoneOffset.UTC));
         assertTrue(limiter.allow("one"));assertTrue(limiter.allow("one"));assertFalse(limiter.allow("one"));assertFalse(limiter.allow("two"));
     }
+    @Test void sharedBudgetAppliesAcrossClientAddresses() throws Exception{
+        var filter=new PublicReviewFilter(60,false,1,16);
+        var first=request("{}");first.setRemoteAddr("192.0.2.1");
+        filter.doFilter(first,new MockHttpServletResponse(),(a,b)->{});
+        var next=request("{}");next.setRemoteAddr("192.0.2.2");var res=new MockHttpServletResponse();
+        filter.doFilter(next,res,(a,b)->fail("global cap must apply"));
+        assertEquals(429,res.getStatus());
+    }
+    @Test void concurrencyLimitReleasesPermitAfterRequest() throws Exception{
+        var filter=new PublicReviewFilter(60,false,240,1);
+        filter.doFilter(request("{}"),new MockHttpServletResponse(),(a,b)->{
+            var nested=new MockHttpServletResponse();
+            filter.doFilter(request("{}"),nested,(c,d)->fail("inflight cap must apply"));
+            assertEquals(503,nested.getStatus());
+        });
+        var accepted=new MockHttpServletResponse();
+        filter.doFilter(request("{}"),accepted,(a,b)->b.getWriter().write("ok"));
+        assertEquals("ok",accepted.getContentAsString());
+    }
+    @Test void sameSiteCrossOriginRequestsRejected() throws Exception{
+        var req=request("{}");req.addHeader("Sec-Fetch-Site","same-site");
+        var res=new MockHttpServletResponse();
+        new PublicReviewFilter(60,false).doFilter(req,res,(a,b)->fail("must not reach controller"));
+        assertEquals(403,res.getStatus());
+    }
+    @Test void additionalTransportAndResourceHeaders() throws Exception{
+        var res=new MockHttpServletResponse();
+        new PublicReviewFilter(60,false).doFilter(request("{}"),res,(a,b)->{});
+        assertEquals("max-age=31536000",res.getHeader("Strict-Transport-Security"));
+        assertEquals("same-origin",res.getHeader("Cross-Origin-Resource-Policy"));
+    }
 }
