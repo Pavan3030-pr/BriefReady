@@ -42,7 +42,7 @@ def main():
         print("PASS: "+name,flush=True)
     health=json.loads(call(base,"/api/v1/health")[0])
     assert health["status"]=="ok" and health["aiConfigured"] is True
-    assert health["reviewPolicy"]=="two-pass-bounded-retry-v1"
+    assert health["reviewPolicy"]=="two-pass-independent-v2"
     passed("Anonymous health and configured AI")
     html,headers=call(base,"/")
     assert "no-cache" in headers.get("Cache-Control","")
