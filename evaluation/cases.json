@@ -966,5 +966,304 @@
       "Who owns this dependency"
     ],
     "dependency": true
+  },
+  {
+    "id": "m113-unrelated",
+    "category": "clarification-validation",
+    "source": "Make it modern.",
+    "clarification": "Build a contact form.",
+    "confirmed": [
+      "Build a contact form."
+    ],
+    "deliverables": [
+      "Build a contact form."
+    ],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 0,
+    "ambiguityContains": "Make it modern.",
+    "resolutionIssueContains": [
+      "design and usability"
+    ],
+    "questionContains": [
+      "Make it modern."
+    ]
+  },
+  {
+    "id": "m113-design",
+    "category": "clarification-validation",
+    "source": "Make it modern.",
+    "clarification": "The app must use a three-column layout.",
+    "confirmed": [
+      "The app must use a three-column layout."
+    ],
+    "deliverables": [],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 1,
+    "questionExcludes": [
+      "Make it modern."
+    ]
+  },
+  {
+    "id": "m113-performance",
+    "category": "clarification-validation",
+    "source": "Make it fast.",
+    "clarification": "The API must respond within 200 ms.",
+    "confirmed": [
+      "The API must respond within 200 ms."
+    ],
+    "deliverables": [],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 1,
+    "questionExcludes": [
+      "Make it fast."
+    ]
+  },
+  {
+    "id": "m113-wrong-performance",
+    "category": "clarification-validation",
+    "source": "Make it fast.",
+    "clarification": "The API must include a contact form.",
+    "confirmed": [
+      "The API must include a contact form."
+    ],
+    "deliverables": [
+      "The API must include a contact form."
+    ],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 0,
+    "ambiguityContains": "Make it fast.",
+    "resolutionIssueContains": [
+      "performance"
+    ],
+    "questionContains": [
+      "Make it fast."
+    ]
+  },
+  {
+    "id": "m113-security",
+    "category": "clarification-validation",
+    "source": "Make it secure.",
+    "clarification": "The connection must use TLS 1.3.",
+    "confirmed": [
+      "The connection must use TLS 1.3."
+    ],
+    "deliverables": [],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 1,
+    "questionExcludes": [
+      "Make it secure."
+    ]
+  },
+  {
+    "id": "m113-partial",
+    "category": "clarification-validation",
+    "source": "Make it fast and secure.",
+    "clarification": "The API must respond within 200 ms.",
+    "confirmed": [
+      "The API must respond within 200 ms."
+    ],
+    "deliverables": [
+      "The API must respond within 200 ms."
+    ],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 0,
+    "ambiguityContains": "Make it fast and secure.",
+    "resolutionIssueContains": [
+      "security"
+    ],
+    "questionContains": [
+      "Make it fast and secure."
+    ]
+  },
+  {
+    "id": "m113-compound",
+    "category": "clarification-validation",
+    "source": "Make it fast and secure.",
+    "clarification": "The API must respond within 200 ms and use TLS 1.3.",
+    "confirmed": [
+      "The API must respond within 200 ms and use TLS 1.3."
+    ],
+    "deliverables": [],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 1,
+    "questionExcludes": [
+      "Make it fast and secure."
+    ]
+  },
+  {
+    "id": "m113-scope",
+    "category": "clarification-validation",
+    "source": "Make the dashboard fast.",
+    "clarification": "The API must respond within 200 ms.",
+    "confirmed": [
+      "The API must respond within 200 ms."
+    ],
+    "deliverables": [
+      "The API must respond within 200 ms."
+    ],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 0,
+    "ambiguityContains": "Make the dashboard fast.",
+    "resolutionIssueContains": [
+      "original feature or operation"
+    ],
+    "questionContains": [
+      "Make the dashboard fast."
+    ]
+  },
+  {
+    "id": "m113-scope-valid",
+    "category": "clarification-validation",
+    "source": "Make the dashboard fast.",
+    "clarification": "The dashboard must respond within 200 ms.",
+    "confirmed": [
+      "The dashboard must respond within 200 ms."
+    ],
+    "deliverables": [],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 1,
+    "questionExcludes": [
+      "Make the dashboard fast."
+    ]
+  },
+  {
+    "id": "m113-capacity",
+    "category": "clarification-validation",
+    "source": "Make it scalable.",
+    "clarification": "The service must support 100 concurrent users.",
+    "confirmed": [
+      "The service must support 100 concurrent users."
+    ],
+    "deliverables": [
+      "The service must support 100 concurrent users."
+    ],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 1,
+    "questionExcludes": [
+      "Make it scalable."
+    ]
+  },
+  {
+    "id": "m113-optional",
+    "category": "clarification-validation",
+    "source": "The portal must support chat if budget permits.",
+    "clarification": "The portal must support chat.",
+    "confirmed": [
+      "The portal must support chat."
+    ],
+    "deliverables": [
+      "The portal must support chat."
+    ],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 0,
+    "ambiguityContains": "The portal must support chat if budget permits.",
+    "resolutionIssueContains": [
+      "conditional scope or alternative"
+    ],
+    "questionContains": [
+      "The portal must support chat if budget permits."
+    ]
+  },
+  {
+    "id": "m113-unknown",
+    "category": "clarification-validation",
+    "source": "Make it better.",
+    "clarification": "Build a dashboard.",
+    "confirmed": [
+      "Build a dashboard."
+    ],
+    "deliverables": [
+      "Build a dashboard."
+    ],
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 0,
+    "ambiguityContains": "Make it better.",
+    "resolutionIssueContains": [
+      "intended behavior"
+    ],
+    "questionContains": [
+      "Make it better."
+    ]
+  },
+  {
+    "id": "m113-stale-offset",
+    "category": "clarification-validation",
+    "source": "Make it modern.",
+    "clarification": "The app must use a three-column layout.",
+    "confirmed": [
+      "The app must use a three-column layout."
+    ],
+    "deliverables": [],
+    "resolutions": [
+      {
+        "requestStart": 1,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 0,
+    "ambiguityContains": "Make it modern.",
+    "resolutionIssueContains": [
+      "link was not validated"
+    ]
   }
 ]

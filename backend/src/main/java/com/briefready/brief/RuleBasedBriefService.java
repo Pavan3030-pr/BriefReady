@@ -70,24 +70,31 @@ public class RuleBasedBriefService {
                 unclear.add(s.evidence(reason));
             }
         }
-        // A human explicitly links an original ambiguity to a clear answer. Preserve both excerpts.
+        // A link is a proposed resolution. Require clear source evidence and supported relevance.
+        var issues=new ArrayList<String>(resolution.issues());
         var resolved=new ArrayList<BriefDraft.ResolvedAmbiguity>();
         var answers=new HashMap<Integer,BriefDraft.EvidenceItem>();
         for(var item:confirmed)if(item.source().equals("CLARIFICATION"))answers.put(item.start(),item);
         var conflictStarts=new HashSet<Integer>();
         for(var id:blocked){var segment=segments.get(id);if(segment.source().equals("REQUEST"))conflictStarts.add(segment.start());}
+        var usedLinks=new HashSet<Integer>();
         if(input.resolutions()!=null)for(var link:input.resolutions()){
             if(link==null)continue;
             var answer=answers.get(link.clarificationStart());
-            if(answer==null||conflictStarts.contains(link.requestStart()))continue;
             var candidate=unclear.stream().filter(i->i.source().equals("REQUEST")&&i.start()==link.requestStart()).findFirst();
-            if(candidate.isPresent()){
-                var item=candidate.get();
-                unclear.remove(item);
-                resolved.add(new BriefDraft.ResolvedAmbiguity(item,answer));
+            if(answer==null||conflictStarts.contains(link.requestStart())||candidate.isEmpty()||!usedLinks.add(link.requestStart())){
+                issues.add("Clarification link was not validated: choose one current unresolved, non-conflicting excerpt and a confirmed client answer.");
+                continue;
             }
+            var item=candidate.get();
+            var missing=ClarificationRelevance.missing(item.quote(),answer.quote());
+            if(!missing.isEmpty()){
+                issues.add("Clarification remains open for “"+item.quote()+"”: the selected answer does not establish "+String.join(", ",missing)+".");
+                continue;
+            }
+            unclear.remove(item);
+            resolved.add(new BriefDraft.ResolvedAmbiguity(item,answer));
         }
-        var issues=new ArrayList<String>(resolution.issues());
         var checks=DecisionLedger.acceptance(List.copyOf(deliverables.values()),confirmed,input.criterionLinks(),issues);
         var ledger=DecisionLedger.build(confirmed,unclear,conflicts,segments.stream().filter(x->!resolution.retired().contains(x.id())).toList());
         var missing=new ArrayList<String>();

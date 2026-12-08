@@ -73,6 +73,18 @@ try{
   await generate('Apply linked answers');
   await tab('Clarifications').click();
   await wait(page.getByText('Human-linked clarification',{exact:true}));
+  await page.getByLabel('Client answers',{exact:false}).fill('The app must use a three-column layout.\nBudget: 5000 INR');
+  await generate('Regenerate review');
+  await tab('Clarifications').click();
+  await wait(page.getByText('Human-linked clarification',{exact:true}));
+  await page.getByLabel('Client answers',{exact:false}).fill('Build a contact form.');
+  await generate('Regenerate review');
+  await tab('Ambiguities').click();
+  await select.selectOption('0');
+  await generate('Apply linked answers');
+  await wait(page.getByText(/Clarification remains open for/));
+  await tab('Ambiguities').click();
+  await wait(page.getByText('Make it modern.',{exact:true}));
   await page.getByRole('link',{name:'Home',exact:true}).click();
   await wait(page.getByRole('heading',{name:'Clarity before commitment.'}));
   await page.getByRole('link',{name:'Open workspace',exact:true}).click();

@@ -79,6 +79,11 @@ def evaluate(base, cases, ai=False):
             errors.append("Dependency not flagged")
         if "resolved" in case and len(draft["resolvedAmbiguities"])!=case["resolved"]:
             errors.append("Incorrect clarification resolution count")
+        for expected in case.get("resolutionIssueContains",[]):
+            if not any(expected.casefold() in issue.casefold() for issue in draft["resolutionIssues"]):
+                errors.append(f"Missing clarification validation issue: {expected}")
+        if "ambiguityContains" in case and not any(case["ambiguityContains"]==item["quote"] for item in draft["ambiguities"]):
+            errors.append("Original ambiguity was incorrectly dismissed")
         questions=draft["clientQuestions"]
         normalized=[ " ".join(q.casefold().split()) for q in questions ]
         if len(normalized)!=len(set(normalized)):

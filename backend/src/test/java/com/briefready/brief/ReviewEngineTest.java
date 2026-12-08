@@ -54,12 +54,12 @@ class ReviewEngineTest {
         assertTrue(draft.missingDecisions().contains("Delivery date and milestones"));
     }
     @Test void explicitHumanResolutionRetiresAmbiguity(){
-        var draft=service.generate(new BriefRequest("Make it modern.","The app must include a contact form.",false,
+        var draft=service.generate(new BriefRequest("Make it modern.","The app must use a two-column layout.",false,
             java.util.List.of(new BriefRequest.Resolution(0,0))));
         assertTrue(draft.ambiguities().isEmpty());
         assertEquals(1,draft.resolvedAmbiguities().size());
         assertEquals("Make it modern.",draft.resolvedAmbiguities().getFirst().original().quote());
-        assertEquals("The app must include a contact form.",draft.resolvedAmbiguities().getFirst().answer().quote());
+        assertEquals("The app must use a two-column layout.",draft.resolvedAmbiguities().getFirst().answer().quote());
         assertTrue(draft.clientQuestions().stream().noneMatch(q->q.contains("Make it modern.")));
     }
     @Test void vagueAnswerCannotRetireAmbiguity(){

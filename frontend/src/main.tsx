@@ -97,7 +97,16 @@ function Workspace(){
  const inspector=useRef<HTMLDivElement>(null);
  const evidenceTrigger=useRef<HTMLButtonElement|null>(null);
  useEffect(()=>{if(selected){inspector.current?.scrollIntoView({block:'nearest'});inspector.current?.focus({preventScroll:true});}},[selected]);
- const sourceChanged=(kind:'request'|'clarification',value:string)=>{kind==='request'?setRequest(value):setClarification(value);setLinks([]);setConflictChoices([]);setCriterionLinks([])};
+ const sourceChanged=(kind:'request'|'clarification',value:string)=>{
+  kind==='request'?setRequest(value):setClarification(value);
+  // Carry forward only previously validated links on exact, newline-separated append.
+  // Edits to prior text invalidate offsets and require an explicit new selection.
+  const unchangedOrAppend=(base:string,next:string)=>next===base||(next.startsWith(base)&&/^[\\r\\n]/.test(next.slice(base.length)));
+  const nextRequest=kind==='request'?value:request,nextAnswer=kind==='clarification'?value:clarification;
+  const safe=!!draft&&unchangedOrAppend(draft.originalRequest,nextRequest)&&unchangedOrAppend(draft.clarification,nextAnswer);
+  setLinks(old=>safe&&draft?old.filter(link=>draft.resolvedAmbiguities.some(r=>r.original.start===link.requestStart&&r.answer.start===link.clarificationStart)):[]);
+  setConflictChoices([]);setCriterionLinks([]);
+ };
  function loadExample(){if((request||draft)&&!window.confirm('Replace the current request and draft with the example?'))return;setRequest(EXAMPLE);setClarification('');setDraft(null);setSelected(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setDirty(false);setError('');setNotice('Example loaded. Select Generate review to analyze it.');}
  function reset(){if((request||draft)&&!window.confirm('Clear this session and start a new brief?'))return;setRequest('');setClarification('');setAllowAi(false);setDraft(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setSelected(null);setDirty(false);setError('');setNotice('');setActive('confirmed');}
  async function review(e?:FormEvent,choices=conflictChoices,criteria=criterionLinks){e?.preventDefault();if(!request.trim()||busy)return;if((dirty||checked.length>0)&&!window.confirm('Regenerating replaces draft edits and checklist selections. Continue?'))return;
