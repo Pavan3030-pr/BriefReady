@@ -40,7 +40,15 @@ public class PublicReviewFilter extends OncePerRequestFilter {
         res.setHeader("Referrer-Policy","no-referrer");
         res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
         res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
-        if(req.getRequestURI().startsWith("/api/"))res.setHeader("Cache-Control","no-store");
+        String path=req.getRequestURI();
+        if(path.startsWith("/api/"))res.setHeader("Cache-Control","no-store");
+        else if("GET".equals(req.getMethod())||"HEAD".equals(req.getMethod())){
+            // Vite output is content-hashed; do not cache a changing app shell as immutable.
+            if(path.matches("^/assets/[^/]+-[A-Za-z0-9_-]{8,}\\.(?:js|css|svg|woff2|png|webp)$"))
+                res.setHeader("Cache-Control","public, max-age=31536000, immutable");
+            else if(path.equals("/")||path.equals("/index.html"))
+                res.setHeader("Cache-Control","no-cache");
+        }
         if(!"/api/v1/briefs".equals(req.getRequestURI())||!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
         String fetchSite=req.getHeader("Sec-Fetch-Site");
         if("cross-site".equalsIgnoreCase(fetchSite)||"same-site".equalsIgnoreCase(fetchSite)){reject(res,403,"Cross-site review requests are not accepted.");return;}

@@ -20,8 +20,10 @@ public class RuleBasedBriefService {
     public RuleBasedBriefService(AiReviewClient ai){this.ai=ai;}
     boolean aiConfigured(){return ai.configured();}
     public BriefDraft generate(BriefRequest input){
+        return generate(input,SourceEvidence.segments(input.request(),input.clarification()));
+    }
+    BriefDraft generate(BriefRequest input,List<SourceEvidence.Segment> segments){
         String original=input.request(),clarification=Objects.requireNonNullElse(input.clarification(),"");
-        var segments=SourceEvidence.segments(original,clarification);
         var review=input.aiAllowed()?ai.review(segments):Optional.<AiReviewClient.Review>empty();
         var pairs=new LinkedHashSet<AiReviewClient.Pair>();
         // Pair exact positive/negative modal clauses in linear time; cap reported conflicts.

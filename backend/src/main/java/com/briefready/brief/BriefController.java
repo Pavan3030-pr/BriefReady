@@ -13,7 +13,8 @@ public class BriefController {
     public Map<String,Object> health(){return Map.of("status","ok","aiConfigured",service.aiConfigured(),"reviewPolicy","two-pass-bounded-retry-v1");}
     @PostMapping("/briefs")
     public ResponseEntity<BriefDraft> generate(@Valid @RequestBody BriefRequest request){
-        if(SourceEvidence.segments(request.request(),request.clarification()).size()>200)throw new BriefApiErrors.TooManyExcerpts();
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.generate(request));
+        var segments=SourceEvidence.segments(request.request(),request.clarification());
+        if(segments.size()>200)throw new BriefApiErrors.TooManyExcerpts();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.generate(request,segments));
     }
 }

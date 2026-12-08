@@ -11,6 +11,7 @@ export async function generateBrief(request:string,clarification='',allowExterna
     if(error instanceof DOMException&&(error.name==='TimeoutError'||error.name==='AbortError'))throw new Error('The review timed out. Please retry; your source text is still in the workspace.');
     throw new Error('Unable to connect to BriefReady. Check your connection and retry.');
   }
+  if(response.status===503)throw new Error('The review service is busy. Please retry shortly; your source text is still in the workspace.');
   if(response.status===429)throw new Error('Too many reviews. Please retry in a minute.');
   if(response.status===413)throw new Error('The request is too large. Shorten the source text.');
   if(response.status===400){const error=await response.json().catch(()=>null);throw new Error(error?.code==='TOO_MANY_EXCERPTS'?'Use no more than 200 sentence or line excerpts per review.':'Enter a valid request (1–12,000 characters) and clarification (up to 6,000).');}

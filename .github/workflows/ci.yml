@@ -85,3 +85,28 @@ jobs:
           path: evaluation-results.json
           if-no-files-found: ignore
           retention-days: 7
+  performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image
+        run: docker build --tag briefready:performance .
+      - name: Benchmark isolated resource-constrained container
+        run: |
+          set -eu
+          docker run -d --name briefready-perf --memory=512m --memory-swap=512m --cpus=1 -p 127.0.0.1:8080:8080 briefready:performance
+          trap 'docker logs briefready-perf; docker rm -f briefready-perf >/dev/null' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          python3 scripts/benchmark_local.py --output performance-results.json
+      - name: Upload measured performance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: briefready-performance
+          path: performance-results.json
+          if-no-files-found: ignore
+          retention-days: 7
