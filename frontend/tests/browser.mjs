@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 
 const origin=process.env.BRIEFREADY_URL||'http://localhost:8080';
@@ -62,9 +62,34 @@ try{
   const downloaded=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download',exact:true}).click();
   assert.equal((await downloaded).suggestedFilename(),'briefready-project-brief.txt');
+  await page.getByLabel('Export format',{exact:true}).selectOption('rtf');
+  const editable=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download',exact:true}).click();
+  const rtf=await editable;
+  assert.equal(rtf.suggestedFilename(),'briefready-project-brief.rtf');
+  const document=await readFile(await rtf.path(),'utf8');
+  assert.ok(document.startsWith('{\\rtf1\\ansi\\uc1'));
+  assert.ok(document.includes(input)&&document.includes('REVIEW_REQUIRED')&&document.includes('Reviewer-proposed deliverables (unverified)'));
+  await page.getByLabel('Export format',{exact:true}).selectOption('txt');
+  // The native print dialog is browser-owned; verify the complete local print document.
+  await page.evaluate(()=>{window.print=()=>{window.__printRequested=true}});
+  await page.getByRole('button',{name:'Print / PDF',exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.__printRequested),true);
+  await page.emulateMedia({media:'print'});
+  const print=page.locator('.print-brief');
+  await wait(print);
+  assert.ok((await print.locator('pre').textContent()).includes(copied));
+  assert.equal(await page.locator('.workspace-main').isVisible(),false);
+  const pdf=await page.pdf({path:'test-results/brief-export.pdf',preferCSSPageSize:true});
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  await page.emulateMedia({media:'screen'});
+  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+
   await page.getByLabel('Client answers',{exact:false}).fill('The app must use a three-column layout.');
   assert.ok(await page.getByRole('button',{name:'Copy brief',exact:true}).isDisabled());
   assert.ok(await page.getByRole('button',{name:'Download',exact:true}).isDisabled());
+  assert.ok(await page.getByRole('button',{name:'Print / PDF',exact:true}).isDisabled());
+  assert.ok(await page.getByLabel('Export format',{exact:true}).isDisabled());
   page.once('dialog',d=>d.accept());
   await generate('Regenerate review');
   await tab('Ambiguities').click();
