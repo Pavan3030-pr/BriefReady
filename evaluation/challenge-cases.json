@@ -673,5 +673,84 @@
       "ASAP"
     ],
     "maxConflicts": 0
+  },
+  {
+    "id": "r1-exclusive-ownership",
+    "category": "round1-scope-conflict",
+    "source": "The client must be the sole provider of content. The developer must supply the content.",
+    "confirmed": [],
+    "deliverables": [],
+    "minConflicts": 1,
+    "maxConflicts": 1,
+    "questionContains": [
+      "responsible for content"
+    ],
+    "gate": "NEEDS_CLARIFICATION"
+  },
+  {
+    "id": "r1-shared-ownership",
+    "category": "round1-scope-conflict",
+    "source": "The client will provide the content. The developer must supply the content.",
+    "confirmed": [
+      "The client will provide the content.",
+      "The developer must supply the content."
+    ],
+    "deliverables": [],
+    "maxConflicts": 0
+  },
+  {
+    "id": "r1-owner-negation",
+    "category": "round1-scope-conflict",
+    "source": "We will provide the content. The customer must not supply the content.",
+    "confirmed": [],
+    "deliverables": [],
+    "minConflicts": 1,
+    "maxConflicts": 1
+  },
+  {
+    "id": "r1-distinct-resources",
+    "category": "round1-scope-conflict",
+    "source": "The client must be the sole owner of content. The developer must own the domain name.",
+    "confirmed": [
+      "The client must be the sole owner of content.",
+      "The developer must own the domain name."
+    ],
+    "deliverables": [],
+    "maxConflicts": 0
+  },
+  {
+    "id": "r1-order-conflict",
+    "category": "round1-scope-conflict",
+    "source": "Testing must occur before deployment. Deployment must happen before testing.",
+    "confirmed": [],
+    "deliverables": [],
+    "minConflicts": 1,
+    "maxConflicts": 1,
+    "questionContains": [
+      "Which milestone must happen first"
+    ],
+    "gate": "NEEDS_CLARIFICATION"
+  },
+  {
+    "id": "r1-order-equivalent",
+    "category": "round1-scope-conflict",
+    "source": "Testing must occur before deployment. Deployment must happen after testing.",
+    "confirmed": [
+      "Testing must occur before deployment.",
+      "Deployment must happen after testing."
+    ],
+    "deliverables": [],
+    "maxConflicts": 0
+  },
+  {
+    "id": "r1-conditional-owner",
+    "category": "round1-scope-conflict",
+    "source": "The client must be the sole provider of content. The developer must supply the content if approved.",
+    "confirmed": [
+      "The client must be the sole provider of content."
+    ],
+    "deliverables": [],
+    "maxConflicts": 0,
+    "ambiguityContains": "The developer must supply the content if approved."
   }
 ]

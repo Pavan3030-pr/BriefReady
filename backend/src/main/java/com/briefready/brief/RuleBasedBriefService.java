@@ -38,6 +38,7 @@ public class RuleBasedBriefService {
                 pairs.add(new AiReviewClient.Pair(Math.min(a,b),Math.max(a,b)));
         }
         pairs.addAll(ExactConstraintConflicts.find(segments));
+        pairs.addAll(ScopeRelationships.find(segments));
         var deterministic=Set.copyOf(pairs);
         review.ifPresent(r->pairs.addAll(r.conflicts()));
         var resolution=ConflictResolution.apply(segments,deterministic,pairs,input.conflictChoices(),x->clearCandidate(x,review));
@@ -57,7 +58,7 @@ public class RuleBasedBriefService {
         for(var pair:witnesses){
             var a=segments.get(pair.first());var b=segments.get(pair.second());
             blocked.add(a.id());blocked.add(b.id());
-            String question="Which requirement takes precedence: “"+a.quote()+"” or “"+b.quote()+"”?";
+            String question=ScopeRelationships.question(a,b);
             conflicts.add(new BriefDraft.Conflict(question,a.evidence(a.quote()),b.evidence(b.quote())));
         }
         var confirmed=new ArrayList<BriefDraft.EvidenceItem>();
@@ -70,7 +71,7 @@ public class RuleBasedBriefService {
             boolean clear=!blocked.contains(s.id())&&clearCandidate(s,review);
             if(clear){
                 confirmed.add(s.evidence(q));
-                boolean output=!RequirementClarity.responsibility(q)&&!DECISION_LINE.matcher(q).matches()&&(s.kind()==SourceEvidence.Kind.QUANTIFIED_OUTPUT||(label!=null?label.deliverable():OUTPUT.matcher(q).find()||DIRECT_OUTPUT.matcher(q).find()));
+                boolean output=!ScopeRelationships.dependency(q)&&!RequirementClarity.responsibility(q)&&!DECISION_LINE.matcher(q).matches()&&(s.kind()==SourceEvidence.Kind.QUANTIFIED_OUTPUT||(label!=null?label.deliverable():OUTPUT.matcher(q).find()||DIRECT_OUTPUT.matcher(q).find()));
                 if(output&&!NEGATIVE.matcher(q).find())deliverables.putIfAbsent(q,s.evidence(q));
             } else {
                 String reason=blocked.contains(s.id())?"Potential conflict — resolve before confirming."
@@ -126,7 +127,7 @@ public class RuleBasedBriefService {
     private static boolean clearCandidate(SourceEvidence.Segment s,Optional<AiReviewClient.Review> review){
         String q=s.quote();
         if(s.kind()==SourceEvidence.Kind.VAGUE_QUALIFIER||RequirementClarity.blocked(q))return false;
-        if(s.kind()==SourceEvidence.Kind.QUANTIFIED_OUTPUT||RequirementClarity.responsibility(q))return true;
+        if(s.kind()==SourceEvidence.Kind.QUANTIFIED_OUTPUT||RequirementClarity.responsibility(q)||ScopeRelationships.dependency(q))return true;
         var label=review.map(r->r.labels().get(s.id())).orElse(null);
         return DECISION_LINE.matcher(q).matches()?DecisionLedger.validDecision(q):
             label!=null?label.clear():EXPLICIT.matcher(q).find()||IMPERATIVE.matcher(q).find();
