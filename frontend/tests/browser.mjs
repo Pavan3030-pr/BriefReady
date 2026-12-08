@@ -212,7 +212,10 @@ try{
   const revisedResponse=backupPage.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
   backupPage.once('dialog',d=>d.accept());
   await backupPage.getByRole('button',{name:'Regenerate review',exact:true}).click();
-  assert.equal((await revisedResponse).status(),200);
+  const revised=await revisedResponse;
+  assert.equal(revised.status(),200);
+  const revisedDraft=await revised.json();
+  assert.equal(revisedDraft.conflicts.length,2,'Retained login clarification creates an additional conflict witness');
   await wait(backupPage.getByRole('button',{name:'Regenerate review',exact:true}));
   await backupPage.locator('.revision-panel summary').click();
   const revisions=backupPage.getByRole('region',{name:'Review revision history'});
@@ -221,7 +224,11 @@ try{
   assert.equal(await revisions.getByLabel('Compare against').inputValue(),'1');
   assert.ok((await revisions.getByRole('region',{name:'Confirmed requirements changes'}).textContent()).includes('Removed: Request: '+'Build a résumé upload form.'));
   assert.ok((await revisions.getByRole('region',{name:'Confirmed requirements changes'}).textContent()).includes('Added: Request: Build a search page.'));
-  assert.ok((await revisions.getByRole('region',{name:'Conflict witnesses changes'}).textContent()).includes('1 added'));
+  const conflictChanges=revisions.getByRole('region',{name:'Conflict witnesses changes'});
+  assert.ok((await conflictChanges.textContent()).includes('2 added · 0 removed'));
+  assert.equal(await conflictChanges.locator('.revision-added').count(),2);
+  assert.ok((await conflictChanges.textContent()).includes('Added: Request: The app must include login. ↔ Request: The app must not include login.'));
+  assert.ok((await conflictChanges.textContent()).includes('Added: Request: The app must not include login. ↔ Client answer: The app must include login.'));
   assert.ok(!(await revisions.textContent()).includes('Unverified reviewer proposal'));
   assert.ok((await revisions.textContent()).includes('Original request: changed'));
   await backupPage.screenshot({path:'test-results/revision-history-desktop.png',fullPage:true});

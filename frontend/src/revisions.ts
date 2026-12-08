@@ -16,7 +16,7 @@ export function makeRevision(id:number,draft:BriefDraft):ReviewRevision{
   originalRequest:draft.originalRequest,clarification:draft.clarification,
   confirmed:draft.confirmedRequirements.map(evidenceFinding),ambiguities:draft.ambiguities.map(evidenceFinding),
   deliverables:draft.deliverableEvidence.map(evidenceFinding),
-  conflicts:draft.conflicts.map(c=>({key:JSON.stringify([evidenceKey(c.first),evidenceKey(c.second)].sort()),label:c.first.quote+' ↔ '+c.second.quote}))};
+  conflicts:draft.conflicts.map(c=>({key:JSON.stringify([evidenceKey(c.first),evidenceKey(c.second)].sort()),label:evidenceFinding(c.first).label+' ↔ '+evidenceFinding(c.second).label}))};
 }
 function difference(from:Finding[],to:Finding[]){
  const counts=new Map<string,number>();
