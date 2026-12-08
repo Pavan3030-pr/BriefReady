@@ -82,7 +82,7 @@ def evaluate(base, cases, ai=False):
         for error in errors:
             print("  "+error,flush=True)
         if ai and case != cases[-1]:
-            time.sleep(12)
+            time.sleep(15)
     metrics={}
     for name,(tp,fp,fn) in totals.items():
         precision,recall=ratio(tp,tp+fp),ratio(tp,tp+fn)

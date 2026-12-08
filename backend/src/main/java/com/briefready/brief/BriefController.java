@@ -10,7 +10,7 @@ public class BriefController {
     private final RuleBasedBriefService service;
     public BriefController(RuleBasedBriefService service){this.service=service;}
     @GetMapping("/health")
-    public Map<String,Object> health(){return Map.of("status","ok","aiConfigured",service.aiConfigured());}
+    public Map<String,Object> health(){return Map.of("status","ok","aiConfigured",service.aiConfigured(),"reviewPolicy","two-pass-bounded-retry-v1");}
     @PostMapping("/briefs")
     public ResponseEntity<BriefDraft> generate(@Valid @RequestBody BriefRequest request){
         if(SourceEvidence.segments(request.request(),request.clarification()).size()>200)throw new BriefApiErrors.TooManyExcerpts();

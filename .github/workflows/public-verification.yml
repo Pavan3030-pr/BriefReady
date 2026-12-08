@@ -19,7 +19,7 @@ concurrency:
 jobs:
   public-acceptance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
       - name: Verify hardened anonymous HTTPS deployment
@@ -27,12 +27,12 @@ jobs:
           BRIEFREADY_URL: https://briefready-9t5f.onrender.com
         run: |
           set -eu
-          for attempt in $(seq 1 12); do
-            if python3 -c 'import sys,json; sys.path.insert(0,"scripts"); from verify_deployment import call; base=sys.argv[1]; raw,headers=call(base,"/api/v1/briefs",{"request":"The system must allow managers to assign tasks.","allowExternalAi":False}); draft=json.loads(raw); assert headers.get("Strict-Transport-Security") == "max-age=31536000"; assert headers.get("Cross-Origin-Resource-Policy") == "same-origin"; assert draft["deliverables"] == ["The system must allow managers to assign tasks."]; assert draft["decisionLedger"]' "$BRIEFREADY_URL"; then
+          for attempt in $(seq 1 24); do
+            if python3 -c 'import sys,json; sys.path.insert(0,"scripts"); from verify_deployment import call; base=sys.argv[1]; health=json.loads(call(base,"/api/v1/health")[0]); assert health.get("reviewPolicy")=="two-pass-bounded-retry-v1"; raw,headers=call(base,"/api/v1/briefs",{"request":"The system must allow managers to assign tasks.","allowExternalAi":False}); draft=json.loads(raw); assert headers.get("Strict-Transport-Security") == "max-age=31536000"; assert headers.get("Cross-Origin-Resource-Policy") == "same-origin"; assert draft["deliverables"] == ["The system must allow managers to assign tasks."]; assert draft["decisionLedger"]' "$BRIEFREADY_URL"; then
               python3 scripts/verify_deployment.py "$BRIEFREADY_URL"
               break
             fi
-            if [ "$attempt" = 12 ]; then exit 1; fi
+            if [ "$attempt" = 24 ]; then exit 1; fi
             sleep 10
           done
       - name: Evaluate live Groq on six labeled synthetic cases
