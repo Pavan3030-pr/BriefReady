@@ -25,7 +25,9 @@ def evaluate(base, cases, ai=False):
     fallback_count = 0
     for case in cases:
         payload = {"request": case["source"], "clarification": case.get("clarification",""),
-                   "resolutions":case.get("resolutions",[]), "allowExternalAi": ai}
+                   "resolutions":case.get("resolutions",[]),
+                   "conflictChoices":case.get("conflictChoices",[]),
+                   "criterionLinks":case.get("criterionLinks",[]), "allowExternalAi": ai}
         started = time.monotonic()
         draft = json.loads(call(base, "/api/v1/briefs", payload)[0])
         duration = round((time.monotonic()-started)*1000,2)
