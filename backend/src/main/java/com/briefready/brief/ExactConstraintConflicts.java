@@ -1,6 +1,7 @@
 package com.briefready.brief;
 
 import java.util.*;
+import java.math.BigDecimal;
 import java.util.regex.Pattern;
 
 /** Narrow, deterministic comparisons of explicitly exact constraints. */
@@ -9,6 +10,7 @@ final class ExactConstraintConflicts {
     private static final Pattern COUNT=Pattern.compile("(?i)^(.+?)\\s+(?:must|shall)\\s+(?:have|include|contain|consist of)\\s+(?:exactly\\s+)?(\\d{1,6}|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(pages?|screens?|modules?|reports?|sections?)[.!]?$");
     private static final Pattern DATE=Pattern.compile("(?i)^(?:deadline|due date|delivery date)\\s*(?:is|:|=)\\s*(\\d{4}-\\d{2}-\\d{2})[.!]?$");
     private static final Pattern OWNER=Pattern.compile("(?i)^(?:final approver|approver|sign-off by)\\s*(?:is|:|=)\\s*([a-z][a-z .'-]{2,80})[.!]?$");
+    private static final Pattern MONEY=Pattern.compile("(?i)^(?:budget|approved cost)\\s*(?:is|:|=|of)\\s*(?:(₹|\\$|€|£|INR|USD|EUR|GBP)\\s*([0-9]{1,12}(?:,[0-9]{3})*(?:\\.[0-9]{1,2})?)|([0-9]{1,12}(?:,[0-9]{3})*(?:\\.[0-9]{1,2})?)\\s*(INR|USD|EUR|GBP|rupees))[.!]?$");
     private record Constraint(String key,String value){}
     private record Seen(int id,String value){}
     static List<AiReviewClient.Pair> find(List<SourceEvidence.Segment> segments){
@@ -43,6 +45,13 @@ final class ExactConstraintConflicts {
         if(date.matches()){
             try{return new Constraint("deadline",java.time.LocalDate.parse(date.group(1)).toString());}
             catch(java.time.DateTimeException invalid){return null;}
+        }
+        var money=MONEY.matcher(text);
+        if(money.matches()){
+            String currency=Objects.requireNonNullElse(money.group(1),money.group(4)).toUpperCase(Locale.ROOT);
+            currency=switch(currency){case "₹","RUPEES"->"INR";case "$"->"USD";case "€"->"EUR";case "£"->"GBP";default->currency;};
+            String amount=Objects.requireNonNullElse(money.group(2),money.group(3)).replace(",","");
+            return new Constraint("budget:"+currency,new BigDecimal(amount).stripTrailingZeros().toPlainString());
         }
         var owner=OWNER.matcher(text);
         if(owner.matches())return new Constraint("approver",owner.group(1).strip().toLowerCase(Locale.ROOT));

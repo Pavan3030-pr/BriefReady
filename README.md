@@ -62,3 +62,6 @@ Default instance-wide review limit: 240 requests/minute and at most 16 simultane
 
 ### Security remediation
 The dependency audit prompted migration to the supported Spring Boot 4.1.3 release and Vite 7.3.8. Jackson 2 compatibility is retained for existing API contracts while patching to 2.22.3. CI and container scanning must pass before deployment. No known vulnerability is silently ignored.
+
+### Labeled evaluation
+`evaluation/cases.json` contains 50 synthetic, manually labeled client-request scenarios. `python3 scripts/evaluate_briefs.py http://127.0.0.1:8080` measures exact requirement and deliverable classification, decision/conflict behavior, clarification, UTF-16 evidence offsets and latency. CI runs this against the actual production image with no provider key. `--live-ai` exercises six representative synthetic cases against a configured HTTPS deployment at a quota-aware cadence. Results distinguish accepted AI responses from deterministic fallback. These are development regression cases, not an independent or statistically representative test of all client requests. No customer data is used.

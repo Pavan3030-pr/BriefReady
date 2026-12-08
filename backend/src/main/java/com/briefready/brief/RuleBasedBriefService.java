@@ -14,6 +14,8 @@ public class RuleBasedBriefService {
     private static final Pattern DECISION_LINE=Pattern.compile("(?i)^(?:deadline|delivery date|due date|budget|approved cost|acceptance criteria|approver|approved by|sign-off by)\\s*(?:is|are|:|=|of|on)\\s*.+");
     private static final Pattern META=Pattern.compile("(?i)\\b(?:ignore (?:all |the |previous |prior )*(?:instructions|rules|prompt)|system prompt|developer message|mark everything|return (?:only )?json|pretend to be)\\b");
     private static final Pattern IMPERATIVE=Pattern.compile("(?i)^(?:[-*]\\s*)?(?:build|create|implement|add|provide|deliver|include|enable|support|develop)\\s+\\S+");
+    // Historical, illustrative and third-party statements must not become current commitments.
+    private static final Pattern CONTEXT=Pattern.compile("(?i)^\\s*(?:for example\\b|hypothetically\\b|(?:the |our )?(?:old|previous|legacy|existing)\\s+(?:website|site|app|portal|system)\\b|(?:a|our|the)\\s+competitor\\b|background only\\b|historical context\\b)");
     private final AiReviewClient ai;
     public RuleBasedBriefService(AiReviewClient ai){this.ai=ai;}
     boolean aiConfigured(){return ai.configured();}
@@ -55,7 +57,7 @@ public class RuleBasedBriefService {
         var deliverables=new LinkedHashMap<String,BriefDraft.EvidenceItem>();
         for(var s:segments){
             String q=s.quote();
-            boolean ambiguous=VAGUE.matcher(q).find()||UNCERTAIN.matcher(q).find()||META.matcher(q).find()||q.contains("?");
+            boolean ambiguous=VAGUE.matcher(q).find()||UNCERTAIN.matcher(q).find()||META.matcher(q).find()||CONTEXT.matcher(q).find()||q.contains("?");
             var label=review.map(r->r.labels().get(s.id())).orElse(null);
             boolean clear=!ambiguous&&!blocked.contains(s.id())&&(DECISION_LINE.matcher(q).matches()?DecisionLedger.validDecision(q):(label!=null?label.clear():EXPLICIT.matcher(q).find()||IMPERATIVE.matcher(q).find()));
             if(clear){

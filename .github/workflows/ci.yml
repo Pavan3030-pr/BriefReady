@@ -76,3 +76,12 @@ jobs:
             sleep 1
           done
           python3 scripts/verify_deployment.py http://127.0.0.1:8080
+          python3 scripts/evaluate_briefs.py http://127.0.0.1:8080 --output evaluation-results.json
+      - name: Upload labeled evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: briefready-evaluation
+          path: evaluation-results.json
+          if-no-files-found: ignore
+          retention-days: 7
