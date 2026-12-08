@@ -68,12 +68,12 @@ public class AiReviewClient {
     boolean configured() { return !key.isBlank() && Set.of("openai/gpt-oss-120b","openai/gpt-oss-20b").contains(model); }
     Optional<Review> review(List<SourceEvidence.Segment> segments) {
         if(!configured()||segments.isEmpty()||segments.size()>80||!slots.tryAcquire()) return Optional.empty();
-        boolean admitted=false;
+        ProviderCooldown.Admission admission=null;
         boolean attempted=false;
         boolean succeeded=false;
         try {
-            if(!cooldown.admit())return Optional.empty();
-            admitted=true;
+            admission=cooldown.admit().orElse(null);
+            if(admission==null)return Optional.empty();
             if(!budget.reserve()){
                 LOG.info("AI review fallback: instance budget exhausted");
                 return Optional.empty();
@@ -97,10 +97,10 @@ public class AiReviewClient {
         } catch(TimeoutException ex) { LOG.info("AI review fallback: deadline exceeded"); return Optional.empty(); }
         catch(Exception ex) { LOG.info("AI review fallback: {}",ex.getClass().getSimpleName()); return Optional.empty(); }
         finally {
-            if(admitted){
-                if(succeeded)cooldown.succeeded();
-                else if(attempted)cooldown.failed();
-                else cooldown.abandoned();
+            if(admission!=null){
+                if(succeeded)cooldown.succeeded(admission);
+                else if(attempted)cooldown.failed(admission);
+                else cooldown.abandoned(admission);
             }
             slots.release();
         }
