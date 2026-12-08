@@ -87,12 +87,24 @@ jobs:
             sleep 1
           done
           python3 scripts/evaluate_briefs.py http://127.0.0.1:8080 --output evaluation-results.json
+      - name: Evaluate separate challenge scenarios
+        run: |
+          set -eu
+          docker run -d --name briefready-challenge -e BRIEFREADY_AI_REVIEWS_PER_MINUTE=0 -p 127.0.0.1:8080:8080 briefready:ci
+          trap 'docker logs briefready-challenge; docker rm -f briefready-challenge >/dev/null' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          python3 scripts/evaluate_briefs.py http://127.0.0.1:8080 --suite challenge --output challenge-results.json
       - name: Upload labeled evaluation report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: briefready-evaluation
-          path: evaluation-results.json
+          path: |
+            evaluation-results.json
+            challenge-results.json
           if-no-files-found: ignore
           retention-days: 7
       - name: Benchmark isolated resource-constrained container

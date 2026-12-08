@@ -67,6 +67,27 @@ def evaluate(base, cases, ai=False):
         if not delivered.issubset(required):
             integrity_errors += 1
             errors.append("Deliverable without a confirmed source")
+        # Cross-field invariants are independent of the scenario's expected labels.
+        def identity(item):
+            return (item["source"],item["start"],item["end"])
+        confirmed_ids={identity(i) for i in draft["confirmedRequirements"]}
+        ambiguous_ids={identity(i) for i in draft["ambiguities"]}
+        conflict_ids={identity(i) for c in draft["conflicts"] for i in (c["first"],c["second"])}
+        if confirmed_ids & ambiguous_ids or confirmed_ids & conflict_ids:
+            integrity_errors += 1
+            errors.append("Conflicting or ambiguous evidence also marked confirmed")
+        if any(identity(i) not in confirmed_ids for i in draft["deliverableEvidence"]):
+            integrity_errors += 1
+            errors.append("Deliverable evidence not in confirmed source set")
+        if len(draft["acceptanceChecks"]) != len(draft["deliverables"]):
+            errors.append("Acceptance checklist is not aligned with deliverables")
+        for r in draft["resolvedConflicts"]:
+            if identity(r["superseded"]) in confirmed_ids or identity(r["superseded"]) in conflict_ids:
+                errors.append("Superseded statement remains active")
+        if "linkedCriteria" in case and sum(x.get("linkedCriterion") is not None for x in draft["acceptanceChecks"]) != case["linkedCriteria"]:
+            errors.append("Unexpected linked acceptance count")
+        if draft["decisionGate"]["status"]=="HUMAN_REVIEW" and (draft["ambiguities"] or draft["conflicts"] or draft["missingDecisions"] or draft["resolutionIssues"] or not required):
+            errors.append("Readiness gate opened with unresolved evidence")
         if len(draft["conflicts"]) < case.get("minConflicts",0):
             errors.append("Expected conflict not detected")
         if len(draft["conflicts"]) > case.get("maxConflicts",1000):
@@ -122,16 +143,22 @@ def main():
     p.add_argument("url")
     p.add_argument("--live-ai",action="store_true",help="Evaluate six synthetic cases against configured Groq; no private content")
     p.add_argument("--output",default="evaluation-results.json")
+    p.add_argument("--suite",choices=["regression","challenge"],default="regression")
     args=p.parse_args()
     base=args.url.rstrip("/")
     parsed=urlparse(base)
     if parsed.scheme!="https" and not (parsed.scheme=="http" and parsed.hostname in ("localhost","127.0.0.1")):
         p.error("Use HTTPS or local loopback.")
-    cases=json.loads((ROOT/"evaluation/cases.json").read_text())
+    if args.live_ai and args.suite!="regression":
+        p.error("Live AI uses only the bounded regression sample.")
+    suite="cases.json" if args.suite=="regression" else "challenge-cases.json"
+    cases=json.loads((ROOT/"evaluation"/suite).read_text())
+    assert cases and len({c["id"] for c in cases})==len(cases), "Empty or duplicate case identifiers"
     if args.live_ai:
         ids={"agency-01","retail-01","conditional-01","conflict-01","injection-01","unicode-01"}
         cases=[c for c in cases if c["id"] in ids]
     report=evaluate(base,cases,args.live_ai)
+    report["suite"]=args.suite
     Path(args.output).write_text(json.dumps(report,indent=2)+"\n")
     summary={k:v for k,v in report.items() if k!="cases"}
     print(json.dumps(summary,indent=2))
