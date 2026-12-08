@@ -104,7 +104,9 @@ function Workspace(){
   const unchangedOrAppend=(base:string,next:string)=>next===base||(next.startsWith(base)&&/^[\\r\\n]/.test(next.slice(base.length)));
   const nextRequest=kind==='request'?value:request,nextAnswer=kind==='clarification'?value:clarification;
   const safe=!!draft&&unchangedOrAppend(draft.originalRequest,nextRequest)&&unchangedOrAppend(draft.clarification,nextAnswer);
-  setLinks(old=>safe&&draft?old.filter(link=>draft.resolvedAmbiguities.some(r=>r.original.start===link.requestStart&&r.answer.start===link.clarificationStart)):[]);
+  // Derive retained links from the last server-validated draft, not intermediate
+  // textarea events (paste/fill may clear the field before inserting the new value).
+  setLinks(safe&&draft?draft.resolvedAmbiguities.map(r=>({requestStart:r.original.start,clarificationStart:r.answer.start})):[]);
   setConflictChoices([]);setCriterionLinks([]);
  };
  function loadExample(){if((request||draft)&&!window.confirm('Replace the current request and draft with the example?'))return;setRequest(EXAMPLE);setClarification('');setDraft(null);setSelected(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setDirty(false);setError('');setNotice('Example loaded. Select Generate review to analyze it.');}

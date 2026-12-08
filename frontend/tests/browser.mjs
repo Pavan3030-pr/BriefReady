@@ -73,8 +73,13 @@ try{
   await generate('Apply linked answers');
   await tab('Clarifications').click();
   await wait(page.getByText('Human-linked clarification',{exact:true}));
+  // Simulate a replace/paste that emits an intermediate empty textarea value.
+  await page.getByLabel('Client answers',{exact:false}).fill('');
   await page.getByLabel('Client answers',{exact:false}).fill('The app must use a three-column layout.\nBudget: 5000 INR');
+  const appendedResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
   await generate('Regenerate review');
+  const appendedDraft=await (await appendedResponse).json();
+  assert.equal(appendedDraft.resolvedAmbiguities.length,1,'Append must retain and revalidate the original link');
   await tab('Clarifications').click();
   await wait(page.getByText('Human-linked clarification',{exact:true}));
   await page.getByLabel('Client answers',{exact:false}).fill('Build a contact form.');

@@ -1087,9 +1087,7 @@
     "confirmed": [
       "The API must respond within 200 ms."
     ],
-    "deliverables": [
-      "The API must respond within 200 ms."
-    ],
+    "deliverables": [],
     "resolutions": [
       {
         "requestStart": 0,
@@ -1133,9 +1131,7 @@
     "confirmed": [
       "The API must respond within 200 ms."
     ],
-    "deliverables": [
-      "The API must respond within 200 ms."
-    ],
+    "deliverables": [],
     "resolutions": [
       {
         "requestStart": 0,
