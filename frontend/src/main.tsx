@@ -101,7 +101,7 @@ function Workspace(){
   kind==='request'?setRequest(value):setClarification(value);
   // Carry forward only previously validated links on exact, newline-separated append.
   // Edits to prior text invalidate offsets and require an explicit new selection.
-  const unchangedOrAppend=(base:string,next:string)=>next===base||(next.startsWith(base)&&/^[\\r\\n]/.test(next.slice(base.length)));
+  const unchangedOrAppend=(base:string,next:string)=>next===base||(next.startsWith(base)&&[10,13].includes(next.charCodeAt(base.length)));
   const nextRequest=kind==='request'?value:request,nextAnswer=kind==='clarification'?value:clarification;
   const safe=!!draft&&unchangedOrAppend(draft.originalRequest,nextRequest)&&unchangedOrAppend(draft.clarification,nextAnswer);
   // Derive retained links from the last server-validated draft, not intermediate

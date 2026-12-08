@@ -78,7 +78,10 @@ try{
   await page.getByLabel('Client answers',{exact:false}).fill('The app must use a three-column layout.\nBudget: 5000 INR');
   const appendedResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
   await generate('Regenerate review');
-  const appendedDraft=await (await appendedResponse).json();
+  const appendResult=await appendedResponse;
+  const submitted=appendResult.request().postDataJSON();
+  assert.deepEqual(submitted.resolutions,[{requestStart:input.indexOf('Make it modern.'),clarificationStart:0}],'Exact newline append must submit the previous validated link');
+  const appendedDraft=await appendResult.json();
   assert.equal(appendedDraft.resolvedAmbiguities.length,1,'Append must retain and revalidate the original link');
   await tab('Clarifications').click();
   await wait(page.getByText('Human-linked clarification',{exact:true}));
