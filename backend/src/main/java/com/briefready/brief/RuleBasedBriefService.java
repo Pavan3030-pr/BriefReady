@@ -44,13 +44,11 @@ public class RuleBasedBriefService {
         pairs.removeIf(p->resolution.retired().contains(p.first())||resolution.retired().contains(p.second()));
         var blocked=new HashSet<Integer>();
         var conflicts=new ArrayList<BriefDraft.Conflict>();
-        var questions=new LinkedHashSet<String>();
         for(var pair:pairs){
             var a=segments.get(pair.first());var b=segments.get(pair.second());
             blocked.add(a.id());blocked.add(b.id());
             String question="Which requirement takes precedence: “"+a.quote()+"” or “"+b.quote()+"”?";
             conflicts.add(new BriefDraft.Conflict(question,a.evidence(a.quote()),b.evidence(b.quote())));
-            questions.add(question);
         }
         var confirmed=new ArrayList<BriefDraft.EvidenceItem>();
         var unclear=new ArrayList<BriefDraft.EvidenceItem>();
@@ -70,7 +68,6 @@ public class RuleBasedBriefService {
                     :RequirementClarity.uncertain(q)?"Resolve the condition or alternative before confirming."
                     :"Confirm the intended requirement and acceptance criteria.";
                 unclear.add(s.evidence(reason));
-                if(!blocked.contains(s.id()))questions.add("What exactly should be agreed for: "+q);
             }
         }
         // A human explicitly links an original ambiguity to a clear answer. Preserve both excerpts.
@@ -87,7 +84,6 @@ public class RuleBasedBriefService {
             if(candidate.isPresent()){
                 var item=candidate.get();
                 unclear.remove(item);
-                questions.remove("What exactly should be agreed for: "+item.quote());
                 resolved.add(new BriefDraft.ResolvedAmbiguity(item,answer));
             }
         }
@@ -96,10 +92,10 @@ public class RuleBasedBriefService {
         var ledger=DecisionLedger.build(confirmed,unclear,conflicts,segments.stream().filter(x->!resolution.retired().contains(x.id())).toList());
         var missing=new ArrayList<String>();
         for(var entry:ledger)if(!entry.status().equals("RECORDED")){
-            missing.add(entry.title());questions.add(entry.question());
+            missing.add(entry.title());
         }
         int unresolved=unclear.size()+missing.size()+conflicts.size()+issues.size();
-        questions.addAll(issues);
+        var questions=ClientQuestions.build(conflicts,unclear,ledger,issues);
         var gate=new BriefDraft.DecisionGate(unresolved==0&&!confirmed.isEmpty()?"HUMAN_REVIEW":"NEEDS_CLARIFICATION",unresolved,
             "This is a draft, not authorization to start work. A person must verify all requirements, evidence and decisions.");
         String note=review.isPresent()?"AI extraction and independent semantic recheck with server-owned source evidence. Review all suggestions."

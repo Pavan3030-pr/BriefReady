@@ -790,5 +790,181 @@
       "Build a dashboard",
       "Add CSV exports."
     ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-speed",
+    "source": "Make it fast.",
+    "questionContains": [
+      "maximum response time",
+      "Make it fast."
+    ],
+    "questionExcludes": [
+      "What exactly should be agreed"
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-security",
+    "source": "Build a secure portal.",
+    "questionContains": [
+      "which roles may access",
+      "Build a secure portal."
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-design",
+    "source": "Make it modern and intuitive.",
+    "questionContains": [
+      "concrete design or usability criteria"
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-scale",
+    "source": "Make it scalable.",
+    "questionContains": [
+      "simultaneous users or requests"
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-mixed",
+    "source": "Make it fast and secure.",
+    "questionContains": [
+      "maximum response time",
+      "which roles may access"
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-optional",
+    "source": "The portal must support chat if budget permits.",
+    "questionContains": [
+      "which option is in scope",
+      "spending limit and currency"
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-budget",
+    "source": "Budget is flexible.",
+    "questionContains": [
+      "approved budget and currency",
+      "Budget is flexible."
+    ],
+    "questionExcludes": [
+      "spending limit and currency"
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-deadline",
+    "source": "Deadline soon.",
+    "questionContains": [
+      "agreed delivery date",
+      "Deadline soon."
+    ],
+    "questionExcludes": [
+      "What calendar date"
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-conflict",
+    "source": "The app must include login. The app must not include login.",
+    "firstQuestionContains": "Which requirement takes precedence",
+    "questionExcludes": [
+      "Which users need access"
+    ],
+    "minConflicts": 1
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-duplicate",
+    "source": "Make it fast. Make it fast.",
+    "questionContains": [
+      "maximum response time"
+    ]
+  },
+  {
+    "confirmed": [
+      "Budget: 5000 INR",
+      "Deadline: 2027-01-15",
+      "Approver: Product owner"
+    ],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-answered",
+    "source": "Budget: 5000 INR\nDeadline: 2027-01-15\nApprover: Product owner",
+    "questionExcludes": [
+      "approved budget and currency",
+      "agreed delivery date",
+      "Who approves"
+    ]
+  },
+  {
+    "confirmed": [
+      "The portal must include a two-column layout."
+    ],
+    "deliverables": [
+      "The portal must include a two-column layout."
+    ],
+    "category": "client-question-intelligence",
+    "id": "m112-resolved",
+    "source": "Make it modern.",
+    "clarification": "The portal must include a two-column layout.",
+    "resolutions": [
+      {
+        "requestStart": 0,
+        "clarificationStart": 0
+      }
+    ],
+    "resolved": 1,
+    "questionExcludes": [
+      "Make it modern."
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-report",
+    "source": "Maybe a report.",
+    "questionContains": [
+      "fields, filters, output format"
+    ]
+  },
+  {
+    "confirmed": [],
+    "deliverables": [],
+    "category": "client-question-intelligence",
+    "id": "m112-dependency",
+    "source": "Delivery depends on client data.",
+    "questionContains": [
+      "Who owns this dependency"
+    ],
+    "dependency": true
   }
 ]

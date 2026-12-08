@@ -79,6 +79,18 @@ def evaluate(base, cases, ai=False):
             errors.append("Dependency not flagged")
         if "resolved" in case and len(draft["resolvedAmbiguities"])!=case["resolved"]:
             errors.append("Incorrect clarification resolution count")
+        questions=draft["clientQuestions"]
+        normalized=[ " ".join(q.casefold().split()) for q in questions ]
+        if len(normalized)!=len(set(normalized)):
+            errors.append("Duplicate client questions")
+        for expected in case.get("questionContains",[]):
+            if not any(expected.casefold() in q.casefold() for q in questions):
+                errors.append(f"Missing targeted client question: {expected}")
+        for forbidden in case.get("questionExcludes",[]):
+            if any(forbidden.casefold() in q.casefold() for q in questions):
+                errors.append(f"Redundant or resolved client question: {forbidden}")
+        if "firstQuestionContains" in case and (not questions or case["firstQuestionContains"].casefold() not in questions[0].casefold()):
+            errors.append("Incorrect question priority")
         outcomes.append({"id":case["id"],"category":case["category"],"mode":draft["mode"],"latencyMs":duration,"errors":errors})
         print(f"{case['id']}: {'PASS' if not errors else 'FAIL'} ({duration:.1f} ms)",flush=True)
         for error in errors:
