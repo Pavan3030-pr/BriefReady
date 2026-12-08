@@ -33,3 +33,10 @@ Findings now read like a business document: each row has one readable claim, an 
 On narrow screens, a generated current review collapses the source form to a concise summary with an explicit Edit source / Collapse source action. The original source is never deleted. Source changes automatically keep the editor visible, and the evidence inspector remains available. Stale findings clearly show that counts belong to the previous review.
 
 Acceptance now includes edit/cancel, keyboard focus recovery, mobile source expansion/collapse, existing export and accessibility checks. The design remains subject to visual and human usability review.
+
+
+## Final document-composition pass
+
+The source pane is read-first on desktop, tablet and mobile after a valid generation. A user explicitly enters source editing; source changes automatically keep the form available. Evidence inspection replaces the redundant preview of the same source and scrolls to the verified span, while retaining the other source. Section navigation is the authoritative count index; the review gate remains the overall blocker count. Removed the duplicate dashboard summary row rather than inventing metrics. Download format and print controls share one native keyboard-operable export disclosure; Copy brief remains directly available.
+
+The landing uses an editorial serif display heading, system sans for application controls, and exact highlighted sample text to distinguish the product from a generic dashboard. The verification suite adds tablet and mobile export screenshots and audits the export disclosure and expanded source on all three browser engines. Existing original-source, editing, export, clarification, checkpoint, conflict-resolution and stale-output assertions are retained. Design sign-off still requires inspecting screenshots generated from this revision.

@@ -55,9 +55,19 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Review results summary');
     assert.equal(await page.getByTestId('finding-Requirement 1').textContent(),'The app must include a contact form.');
     // The review must have settled before auditing the generated state.
-    await wait(page.getByRole('button',{name:'Regenerate review',exact:true}));
-    await page.waitForFunction(()=>{const el=document.querySelector('.source-panel .text-link[type="button"]');return el instanceof HTMLButtonElement&&!el.disabled&&getComputedStyle(el).opacity==='1'});
+    await wait(page.getByRole('button',{name:'Edit source',exact:true}));
+    assert.equal(await field.isVisible(),false);
     await audit(page,name,'generated requirements');
+    const exportOptions=page.getByText('Export options',{exact:true});
+    await exportOptions.focus();await page.keyboard.press('Enter');
+    await wait(page.getByRole('button',{name:'Download',exact:true}));
+    await audit(page,name,'export disclosure');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getByRole('button',{name:'Download',exact:true}).isVisible(),false);
+    await page.getByRole('button',{name:'Edit source',exact:true}).click();
+    await wait(field);
+    await audit(page,name,'expanded source');
+    await page.getByRole('button',{name:'Collapse source',exact:true}).click();
     const editButton=page.getByRole('button',{name:'Edit Requirement 1',exact:true});
     await editButton.focus();await page.keyboard.press('Enter');
     const editor=page.getByLabel('Requirement 1',{exact:true});
@@ -83,11 +93,14 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
       await wait(page.getByRole('heading',{name:section,exact:true}));
       await audit(page,name,section);
     }
+    await page.getByRole('button',{name:'Edit source',exact:true}).click();
     await field.fill(source+' Build a dashboard.');
+    await exportOptions.click();
     assert.ok(await page.getByRole('button',{name:'Copy brief',exact:true}).isDisabled());
     assert.ok(await page.getByRole('button',{name:'Download',exact:true}).isDisabled());
     assert.ok(await page.getByRole('button',{name:'Print / PDF',exact:true}).isDisabled());
     assert.ok(await page.getByLabel('Export format',{exact:true}).isDisabled());
+    await exportOptions.click();
     for(const width of [768,320]){
       await page.setViewportSize({width,height:900});
       await assertReflow(page,name+' workspace overflow at '+width);

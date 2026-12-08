@@ -11,12 +11,14 @@ page.on('pageerror',e=>errors.push(e.message));
 await mkdir('test-results',{recursive:true});
 const wait=async(locator)=>locator.waitFor({state:'visible',timeout:15000});
 const tab=label=>page.getByRole('navigation',{name:'Review sections'}).getByRole('button',{name:new RegExp('^'+label)});
+const sourceReady=async p=>wait(p.getByRole('button',{name:'Edit source',exact:true}));
+const openSource=async p=>{const button=p.getByRole('button',{name:'Edit source',exact:true});if(await button.isVisible())await button.click();};
 const generate=async(label)=>{
   const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
   await page.getByRole('button',{name:label,exact:true}).click();
   assert.equal((await response).status(),200);
   await page.getByRole('navigation',{name:'Review sections'}).waitFor({state:'visible'});
-  await page.getByRole('button',{name:'Regenerate review',exact:true}).waitFor({state:'visible'});
+  await sourceReady(page);
 };
 async function noOverflow(p){
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow');
@@ -38,7 +40,7 @@ try{
   const initialResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
   await page.getByRole('form',{name:'Source material review'}).evaluate(form=>{form.requestSubmit();form.requestSubmit();form.requestSubmit()});
   assert.equal((await initialResponse).status(),200);
-  await wait(page.getByRole('button',{name:'Regenerate review',exact:true}));
+  await sourceReady(page);
   assert.equal(initialPosts,1,'Duplicate submissions must not send extra requests');
   page.off('request',countInitial);
   await wait(page.getByTestId('finding-Requirement 1'));
@@ -70,6 +72,8 @@ try{
   assert.ok(copied.includes('Reviewer-proposed deliverables (unverified)'));
   assert.ok(!copied.split('Reviewer-proposed deliverables (unverified)')[0].includes('Reviewed contact form deliverable'));
   assert.ok(copied.includes('REVIEW_REQUIRED'));
+  await page.getByText('Export options',{exact:true}).click();
+  await wait(page.getByLabel('Export format',{exact:true}));
   const downloaded=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download',exact:true}).click();
   assert.equal((await downloaded).suggestedFilename(),'briefready-project-brief.txt');
@@ -96,6 +100,7 @@ try{
   await page.emulateMedia({media:'screen'});
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
 
+  await openSource(page);
   await page.getByLabel('Client answers',{exact:false}).fill('The app must use a three-column layout.');
   assert.ok(await page.getByRole('button',{name:'Copy brief',exact:true}).isDisabled());
   assert.ok(await page.getByRole('button',{name:'Download',exact:true}).isDisabled());
@@ -110,6 +115,7 @@ try{
   await tab('Clarifications').click();
   await wait(page.getByText('Human-linked clarification',{exact:true}));
   // Simulate a replace/paste that emits an intermediate empty textarea value.
+  await openSource(page);
   await page.getByLabel('Client answers',{exact:false}).fill('');
   await page.getByLabel('Client answers',{exact:false}).fill('The app must use a three-column layout.\nBudget: 5000 INR');
   const appendedResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
@@ -121,6 +127,7 @@ try{
   assert.equal(appendedDraft.resolvedAmbiguities.length,1,'Append must retain and revalidate the original link');
   await tab('Clarifications').click();
   await wait(page.getByText('Human-linked clarification',{exact:true}));
+  await openSource(page);
   await page.getByLabel('Client answers',{exact:false}).fill('Build a contact form.');
   await generate('Regenerate review');
   await tab('Ambiguities').click();
@@ -133,6 +140,7 @@ try{
   await wait(page.getByRole('heading',{name:'Review client requests.'}));
   await page.getByRole('link',{name:'Open workspace',exact:true}).click();
   await wait(page.getByRole('heading',{name:'Project brief',exact:true}));
+  await openSource(page);
   assert.equal(await page.getByLabel('Original client request').inputValue(),input);
   await noOverflow(page);
   for(const width of [1024,768,360]){
@@ -141,9 +149,10 @@ try{
     await wait(page.getByRole('navigation',{name:'Review sections'}));
   }
   await page.setViewportSize({width:1440,height:960});
-  await page.getByRole('button',{name:'Open decisions summary'}).click();
+  await tab('Decisions').click();
   await wait(page.getByLabel('Decision ledger'));
   await page.screenshot({path:'test-results/decision-ledger-desktop.png',fullPage:true});
+  await openSource(page);
   await page.getByLabel('Original client request').fill('The app must include login. The app must not include login.');
   await page.getByLabel('Client answers',{exact:false}).fill('The app must include login.\nAcceptance criteria: login test passes');
   await generate('Regenerate review');
@@ -152,14 +161,14 @@ try{
   const resolvedResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
   await page.getByRole('button',{name:'Retain: The app must include login.',exact:true}).click();
   assert.equal((await resolvedResponse).status(),200);
-  await wait(page.getByRole('button',{name:'Regenerate review',exact:true}));
+  await sourceReady(page);
   await tab('Clarifications').click();
   await wait(page.getByText('Client-selected conflict resolution',{exact:true}));
   await tab('Deliverables').click();
   const criterionResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
   await page.getByLabel('Link acceptance evidence 1',{exact:true}).selectOption({label:'Acceptance criteria: login test passes'});
   assert.equal((await criterionResponse).status(),200);
-  await wait(page.getByRole('button',{name:'Regenerate review',exact:true}));
+  await sourceReady(page);
   await tab('Deliverables').click();
   await wait(page.getByText('Client-stated criterion (human linked)',{exact:true}));
   await page.getByRole('button',{name:'Copy brief',exact:true}).click();
@@ -184,7 +193,8 @@ try{
   assert.equal(await backupPage.getByLabel('Original client request').inputValue(),'');
   await backupPage.getByLabel('Original client request').fill('Build a dashboard.');
   await backupPage.getByRole('button',{name:'Generate review',exact:true}).click();
-  await wait(backupPage.getByRole('button',{name:'Regenerate review',exact:true}));
+  await sourceReady(backupPage);
+  await openSource(backupPage);
   await backupPage.getByLabel('Enable AI-assisted review').check();
   await backupPage.getByText('Project source checkpoint',{exact:true}).click();
   const upload=backupPage.getByLabel('Choose checkpoint to preview');
@@ -208,10 +218,11 @@ try{
   assert.equal(restored.request().postDataJSON().allowExternalAi,false);
   assert.equal((await restored.json()).originalRequest,'Build a résumé upload form. 🚀');
   // Review history only contains validated server output; edited text is never a baseline.
-  await wait(backupPage.getByRole('button',{name:'Regenerate review',exact:true}));
+  await sourceReady(backupPage);
   await backupPage.getByRole('button',{name:'Edit Requirement 1',exact:true}).click();
   await backupPage.getByLabel('Requirement 1',{exact:true}).fill('Unverified reviewer proposal');
   await backupPage.getByRole('button',{name:'Apply wording',exact:true}).click();
+  await openSource(backupPage);
   await backupPage.getByLabel('Original client request').fill('Build a search page. The app must include login. The app must not include login.');
   const revisedResponse=backupPage.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
   backupPage.once('dialog',d=>d.accept());
@@ -220,7 +231,7 @@ try{
   assert.equal(revised.status(),200);
   const revisedDraft=await revised.json();
   assert.equal(revisedDraft.conflicts.length,2,'Retained login clarification creates an additional conflict witness');
-  await wait(backupPage.getByRole('button',{name:'Regenerate review',exact:true}));
+  await sourceReady(backupPage);
   await backupPage.locator('.revision-panel summary').click();
   const revisions=backupPage.getByRole('region',{name:'Review revision history'});
   await wait(revisions);
@@ -264,7 +275,13 @@ try{
   await evidencePage.getByRole('button',{name:'Original request',exact:true}).first().click();
   await wait(evidencePage.getByRole('region',{name:'Source evidence'}));
   assert.equal(await evidencePage.getByRole('region',{name:'Source evidence'}).locator('mark').textContent(),'five-page website');
+  assert.equal(await evidencePage.getByLabel('Original client request').isVisible(),false);
+  assert.equal(await evidencePage.getByRole('region',{name:'Source evidence'}).locator('mark').textContent(),'five-page website');
   await evidencePage.screenshot({path:'test-results/round-one-evidence.png',fullPage:true});
+  await evidencePage.setViewportSize({width:768,height:900});
+  await noOverflow(evidencePage);
+  await evidencePage.screenshot({path:'test-results/workspace-tablet.png',fullPage:true});
+  await evidencePage.setViewportSize({width:1440,height:960});
   // Editing is explicit; Cancel must retain source-backed wording and avoid dirty state.
   await evidencePage.getByRole('button',{name:'Edit Requirement 1',exact:true}).click();
   await evidencePage.getByLabel('Requirement 1',{exact:true}).fill('Discard this proposal');
@@ -300,7 +317,12 @@ try{
   assert.equal(await m.getByRole('region',{name:'Source evidence'}).locator('mark').textContent(),'We need a dashboard.');
   await noOverflow(m);
   await m.screenshot({path:'test-results/workspace-mobile.png',fullPage:true});
-  await m.getByRole('button',{name:'Open decisions summary'}).click();
+  await m.getByText('Export options',{exact:true}).click();
+  await wait(m.getByRole('button',{name:'Download',exact:true}));
+  await noOverflow(m);
+  await m.screenshot({path:'test-results/mobile-export.png',fullPage:true});
+  await m.getByText('Export options',{exact:true}).click();
+  await m.getByRole('navigation',{name:'Review sections'}).getByRole('button',{name:/^Decisions/}).click();
   await wait(m.getByLabel('Decision ledger'));
   await noOverflow(m);
   await mobile.close();
