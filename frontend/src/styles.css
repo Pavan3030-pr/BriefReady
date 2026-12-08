@@ -325,3 +325,27 @@ mark { background: #f2d99a; color: var(--ink); padding: 1px 0; }
   .print-subtitle { font-size: 10pt; border-bottom: 1px solid #b1a5b8; padding-bottom: 10pt; margin-bottom: 12pt; }
   .print-brief pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; margin: 0; orphans: 3; widows: 3; }
 }
+
+/* Read-first review: the edit control is distinct from immutable source evidence. */
+.finding-read { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.finding-text { font-size: 15px; font-weight: 550; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; min-width: 0; flex: 1; }
+.finding-edit-button { background: transparent; border: 1px solid var(--control); border-radius: 4px; padding: 5px 10px; min-height: 30px; color: var(--accent); font-size: 12px; font-weight: 600; flex: none; }
+.finding-edit-button:hover:not(:disabled) { background: var(--accent-soft); }
+.finding-edit-mode { min-width: 0; }
+.finding-edit-mode label { display: block; margin-bottom: 5px; font-weight: 600; }
+.finding-edit-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 8px; }
+.finding-edit-actions>span { margin-right: auto; }
+.finding .source-link { margin-top: 5px; }
+.mobile-source-summary { display: none; }
+@media(max-width:760px) {
+  .mobile-source-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .mobile-source-summary strong { font-size: 14px; }
+  .mobile-source-summary p { margin-top: 4px; }
+  .source-compact .source-editor { display: none; }
+  .source-panel:not(.source-compact) .mobile-source-summary { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .finding-read { gap: 8px; }
+  .finding-text { font-size: 14px; }
+  .finding-edit-button { min-height: 36px; }
+  .review-body { min-height: 0; }
+  .review-panel { min-height: 0; }
+}

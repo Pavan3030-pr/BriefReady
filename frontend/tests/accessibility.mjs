@@ -53,11 +53,21 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     await btn.focus();await page.keyboard.press('Enter');
     await wait(page.getByRole('navigation',{name:'Review sections'}));
     await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Review results summary');
-    assert.equal(await page.getByLabel('Requirement 1',{exact:true}).inputValue(),'The app must include a contact form.');
+    assert.equal(await page.getByTestId('finding-Requirement 1').textContent(),'The app must include a contact form.');
     // The review must have settled before auditing the generated state.
     await wait(page.getByRole('button',{name:'Regenerate review',exact:true}));
     await page.waitForFunction(()=>{const el=document.querySelector('.source-panel .text-link[type="button"]');return el instanceof HTMLButtonElement&&!el.disabled&&getComputedStyle(el).opacity==='1'});
     await audit(page,name,'generated requirements');
+    const editButton=page.getByRole('button',{name:'Edit Requirement 1',exact:true});
+    await editButton.focus();await page.keyboard.press('Enter');
+    const editor=page.getByLabel('Requirement 1',{exact:true});
+    await wait(editor);
+    await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Requirement 1');
+    await editor.fill('Temporary draft wording');
+    await audit(page,name,'finding edit mode');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Edit Requirement 1');
+    assert.equal(await page.getByTestId('finding-Requirement 1').textContent(),'The app must include a contact form.');
     const trigger=page.getByRole('button',{name:'Original request',exact:true}).first();
     await trigger.focus();await page.keyboard.press('Enter');
     const inspector=page.getByRole('region',{name:'Source evidence'});

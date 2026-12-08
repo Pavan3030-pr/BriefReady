@@ -41,8 +41,8 @@ try{
   await wait(page.getByRole('button',{name:'Regenerate review',exact:true}));
   assert.equal(initialPosts,1,'Duplicate submissions must not send extra requests');
   page.off('request',countInitial);
-  await wait(page.getByLabel('Requirement 1',{exact:true}));
-  assert.equal(await page.getByLabel('Requirement 1',{exact:true}).inputValue(),'The app must include a contact form.');
+  await wait(page.getByTestId('finding-Requirement 1'));
+  assert.equal(await page.getByTestId('finding-Requirement 1').textContent(),'The app must include a contact form.');
   await page.getByRole('button',{name:'Original request',exact:true}).first().click();
   await wait(page.getByRole('region',{name:'Source evidence'}));
   assert.equal(await page.getByRole('region',{name:'Source evidence'}).locator('mark').textContent(),'The app must include a contact form.');
@@ -52,15 +52,17 @@ try{
   await tab('Decisions').click();
   await wait(page.getByRole('region',{name:'Review results'}).getByLabel('Decision ledger'));
   await wait(page.getByText('critical priority',{exact:true}).first());
-  await wait(page.getByLabel('missingDecisions 1',{exact:true}));
+  await wait(page.getByTestId('finding-missingDecisions 1'));
   await tab('Client questions').click();
-  await wait(page.getByLabel('clientQuestions 1',{exact:true}));
+  await wait(page.getByTestId('finding-clientQuestions 1'));
   await page.getByRole('button',{name:'Copy questions',exact:true}).click();
   assert.ok((await page.evaluate(()=>navigator.clipboard.readText())).length>0);
   await tab('Deliverables').click();
   await wait(page.getByRole('heading',{name:'Acceptance checks Proposed'}));
   await page.getByLabel('Mark deliverable 1 complete').check();
+  await page.getByRole('button',{name:'Edit deliverables 1',exact:true}).click();
   await page.getByLabel('deliverables 1',{exact:true}).fill('Reviewed contact form deliverable');
+  await page.getByRole('button',{name:'Apply wording',exact:true}).click();
   await page.getByRole('button',{name:'Copy brief',exact:true}).click();
   const copied=await page.evaluate(()=>navigator.clipboard.readText());
   assert.ok(copied.includes(input));
@@ -207,7 +209,9 @@ try{
   assert.equal((await restored.json()).originalRequest,'Build a résumé upload form. 🚀');
   // Review history only contains validated server output; edited text is never a baseline.
   await wait(backupPage.getByRole('button',{name:'Regenerate review',exact:true}));
+  await backupPage.getByRole('button',{name:'Edit Requirement 1',exact:true}).click();
   await backupPage.getByLabel('Requirement 1',{exact:true}).fill('Unverified reviewer proposal');
+  await backupPage.getByRole('button',{name:'Apply wording',exact:true}).click();
   await backupPage.getByLabel('Original client request').fill('Build a search page. The app must include login. The app must not include login.');
   const revisedResponse=backupPage.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
   backupPage.once('dialog',d=>d.accept());
@@ -255,13 +259,20 @@ try{
   assert.ok(await evidencePage.getByRole('button',{name:'Copy brief',exact:true}).isDisabled());
   await evidencePage.unroute('**/api/v1/briefs');
   await evidencePage.getByRole('button',{name:'Generate review',exact:true}).click();
-  await wait(evidencePage.getByLabel('Requirement 1',{exact:true}));
-  assert.equal(await evidencePage.getByLabel('Requirement 1',{exact:true}).inputValue(),'five-page website');
+  await wait(evidencePage.getByTestId('finding-Requirement 1'));
+  assert.equal(await evidencePage.getByTestId('finding-Requirement 1').textContent(),'five-page website');
   await evidencePage.getByRole('button',{name:'Original request',exact:true}).first().click();
   await wait(evidencePage.getByRole('region',{name:'Source evidence'}));
   assert.equal(await evidencePage.getByRole('region',{name:'Source evidence'}).locator('mark').textContent(),'five-page website');
   await evidencePage.screenshot({path:'test-results/round-one-evidence.png',fullPage:true});
+  // Editing is explicit; Cancel must retain source-backed wording and avoid dirty state.
+  await evidencePage.getByRole('button',{name:'Edit Requirement 1',exact:true}).click();
+  await evidencePage.getByLabel('Requirement 1',{exact:true}).fill('Discard this proposal');
+  await evidencePage.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.equal(await evidencePage.getByTestId('finding-Requirement 1').textContent(),'five-page website');
+  await evidencePage.getByRole('button',{name:'Edit Requirement 1',exact:true}).click();
   await evidencePage.getByLabel('Requirement 1',{exact:true}).fill('Unsupported extra feature');
+  await evidencePage.getByRole('button',{name:'Apply wording',exact:true}).click();
   await evidencePage.getByRole('button',{name:'Copy brief',exact:true}).click();
   const evidenceExport=await evidencePage.evaluate(()=>navigator.clipboard.readText());
   assert.ok(!evidenceExport.split('Reviewer-proposed requirements (unverified)')[0].includes('Unsupported extra feature'));
@@ -278,6 +289,12 @@ try{
   await m.getByLabel('Original client request').fill('We need a dashboard. Make it fast.');
   await m.getByRole('button',{name:'Generate review',exact:true}).click();
   await wait(m.getByRole('navigation',{name:'Review sections'}));
+  await wait(m.getByRole('button',{name:'Edit source',exact:true}));
+  assert.equal(await m.getByLabel('Original client request').isVisible(),false);
+  await m.getByRole('button',{name:'Edit source',exact:true}).click();
+  assert.equal(await m.getByLabel('Original client request').isVisible(),true);
+  await m.getByRole('button',{name:'Collapse source',exact:true}).click();
+  assert.equal(await m.getByLabel('Original client request').isVisible(),false);
   await m.getByRole('button',{name:'Original request',exact:true}).first().click();
   await wait(m.getByRole('region',{name:'Source evidence'}));
   assert.equal(await m.getByRole('region',{name:'Source evidence'}).locator('mark').textContent(),'We need a dashboard.');

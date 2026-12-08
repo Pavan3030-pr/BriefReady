@@ -40,7 +40,7 @@ function Landing(){
      <p className="product-kicker">Project intake / scope review</p>
      <h1>Review client requests.</h1>
      <p className="product-lead">Make the scope clear before work begins.</p>
-     <p className="product-description">Turn an informal client request into a reviewable project brief. Check requirements against the original message, resolve open decisions and share the agreed scope.</p>
+     <p className="product-description">Turn an informal client request into a reviewable project brief. Check requirements against the original message, resolve open decisions and share a reviewable draft.</p>
      <div className="product-actions"><a href="#workspace" className="button primary">Start a review <Icon name="arrow" size={16}/></a><a href="#method" className="button secondary">How it works</a></div>
      <p className="product-privacy"><Icon name="lock" size={15}/> No account required. AI review is optional.</p>
     </div>
@@ -103,6 +103,23 @@ function SourceHighlight({text,item}:{text:string;item:EvidenceItem}){
  if(text.slice(item.start,item.end)!==item.quote)return <p role="alert">Source evidence could not be verified. Regenerate the review.</p>;
  return <p>{text.slice(0,item.start)}<mark>{text.slice(item.start,item.end)}</mark>{text.slice(item.end)}</p>;
 }
+// Read-first finding. Edits are explicit proposals; Cancel never changes the draft.
+function FindingEditor({label,value,disabled,onSave}:{label:string;value:string;disabled:boolean;onSave:(value:string)=>void}){
+ const [editing,setEditing]=useState(false);
+ const [buffer,setBuffer]=useState(value);
+ const button=useRef<HTMLButtonElement>(null);
+ const input=useRef<HTMLTextAreaElement>(null);
+ useEffect(()=>{if(editing)input.current?.focus()},[editing]);
+ function finish(save:boolean){
+  if(save&&buffer.trim()&&buffer!==value)onSave(buffer);
+  setEditing(false);
+  requestAnimationFrame(()=>button.current?.focus());
+ }
+ return <div className="finding-editor">
+  {editing?<div className="finding-edit-mode"><label className="tiny" htmlFor={'edit-'+label.replace(/ /g,'-')}>Edit wording</label><textarea id={'edit-'+label.replace(/ /g,'-')} ref={input} aria-label={label} className="edit-text" rows={Math.max(2,Math.min(6,Math.ceil(buffer.length/70)))} value={buffer} disabled={disabled} maxLength={12000} onChange={e=>setBuffer(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();finish(false)}}}/><div className="finding-edit-actions"><span className="tiny muted">Applied edits require review.</span><button type="button" className="button secondary small" onClick={()=>finish(false)}>Cancel</button><button type="button" className="button primary small" disabled={disabled||!buffer.trim()} onClick={()=>finish(true)}>Apply wording</button></div></div>:
+   <div className="finding-read"><p data-testid={'finding-'+label} className="finding-text">{value}</p><button ref={button} type="button" className="finding-edit-button" aria-label={'Edit '+label} disabled={disabled} onClick={()=>{setBuffer(value);setEditing(true)}}>Edit</button></div>}
+ </div>;
+}
 function Workspace(){
  const [request,setRequest]=useState(''),[clarification,setClarification]=useState(''),[allowAi,setAllowAi]=useState(false);
  const [draft,setDraft]=useState<BriefDraft|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[dirty,setDirty]=useState(false);
@@ -111,6 +128,7 @@ function Workspace(){
  const [exportFormat,setExportFormat]=useState<'txt'|'rtf'>('txt');
  const [printContent,setPrintContent]=useState<string|null>(null);
  const [pendingCheckpoint,setPendingCheckpoint]=useState<SourceCheckpoint|null>(null);
+ const [sourceExpanded,setSourceExpanded]=useState(false);
  const importSequence=useRef(0);
  const [history,setHistory]=useState<ReviewRevision[]>([]);
  const [baselineId,setBaselineId]=useState<number|null>(null);
@@ -119,6 +137,7 @@ function Workspace(){
  const baseline=history.find(r=>r.id===baselineId&&r.id!==latestRevision?.id)??history.at(-2);
  const revisionChanges=baseline&&latestRevision?compareRevisions(baseline,latestRevision):[];
  const current=!!draft&&draft.originalRequest===request&&draft.clarification===clarification;
+ const compactSource=current&&!sourceExpanded&&!busy;
  useEffect(()=>{const clear=()=>setPrintContent(null);window.addEventListener('afterprint',clear);return()=>window.removeEventListener('afterprint',clear)},[]);
  const c=counts(draft);
  const requestInFlight=useRef(false);
@@ -167,7 +186,7 @@ function Workspace(){
  function reset(){if((request||draft)&&!window.confirm('Clear this session and start a new brief?'))return;clearCheckpoint();clearHistory();setRequest('');setClarification('');setAllowAi(false);setDraft(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setSelected(null);setDirty(false);setError('');setNotice('');setActive('confirmed');}
  async function review(e?:FormEvent,choices=conflictChoices,criteria=criterionLinks){e?.preventDefault();if(!request.trim()||busy||requestInFlight.current)return;if((dirty||checked.length>0)&&!window.confirm('Regenerating replaces draft edits and checklist selections. Continue?'))return;
   requestInFlight.current=true;setBusy(true);setError('');setNotice('');
-  try{const next=await generateBrief(request,clarification,allowAi,links,choices,criteria);const revision=makeRevision(++revisionSequence.current,next);setHistory(previous=>[...previous,revision].slice(-REVISION_LIMIT));setDraft(next);setFocusResults(true);setDirty(false);setSelected(null);setChecked([]);setNotice(next.generationNote);setActive(next.confirmedRequirements.length?'confirmed':next.ambiguities.length?'ambiguities':'decisions');
+  try{const next=await generateBrief(request,clarification,allowAi,links,choices,criteria);const revision=makeRevision(++revisionSequence.current,next);setHistory(previous=>[...previous,revision].slice(-REVISION_LIMIT));setDraft(next);setSourceExpanded(false);setFocusResults(true);setDirty(false);setSelected(null);setChecked([]);setNotice(next.generationNote);setActive(next.confirmedRequirements.length?'confirmed':next.ambiguities.length?'ambiguities':'decisions');
    setLinks(next.resolvedAmbiguities.map(r=>({requestStart:r.original.start,clarificationStart:r.answer.start})));
    setConflictChoices(next.resolvedConflicts.map(r=>({keptStart:r.kept.start,supersededStart:r.superseded.start,clarificationStart:r.answer.start})));
    setCriterionLinks(next.acceptanceChecks.flatMap(x=>x.linkedCriterion?[{deliverableSource:x.deliverable.source,deliverableStart:x.deliverable.start,criterionSource:x.linkedCriterion.source,criterionStart:x.linkedCriterion.start}]:[]));
@@ -206,10 +225,10 @@ function Workspace(){
   void review(undefined,[...conflictChoices,...candidates.map(a=>({keptStart:kept.start,supersededStart:a.start,clarificationStart:answer.start}))]);
  }
  function setCriterion(output:EvidenceItem,value:string){const next=criterionLinks.filter(l=>l.deliverableSource!==output.source||l.deliverableStart!==output.start);if(value){const [source,start]=value.split(':');next.push({deliverableSource:output.source,deliverableStart:output.start,criterionSource:source as EvidenceItem['source'],criterionStart:Number(start)})}void review(undefined,conflictChoices,next);}
- function evidenceRows(key:EvidenceKey){const items=draft?.[key]??[];return items.length?items.map((item,i)=><article className="finding" key={item.source+'-'+item.start+'-'+i}><span className={'finding-index '+(key==='ambiguities'?'is-warning':'')}>{String(i+1).padStart(2,'0')}</span><div className="finding-body"><textarea aria-label={(key==='confirmedRequirements'?'Requirement ':'Ambiguity ')+(i+1)} className="edit-text" rows={Math.max(2,Math.min(6,Math.ceil(item.text.length/70)))} value={item.text} disabled={busy} onChange={e=>editEvidence(key,i,e.target.value)}/>{key==='confirmedRequirements'&&item.text!==item.quote&&<p className="tiny muted">Reviewer-proposed wording — not confirmed by source.</p>}<blockquote>{item.quote}</blockquote>{evidenceButton(item)}
+ function evidenceRows(key:EvidenceKey){const items=draft?.[key]??[];return items.length?items.map((item,i)=><article className="finding" key={item.source+'-'+item.start+'-'+i}><span className={'finding-index '+(key==='ambiguities'?'is-warning':'')}>{String(i+1).padStart(2,'0')}</span><div className="finding-body"><FindingEditor key={(latestRevision?.id??0)+'-'+key+'-'+i} label={(key==='confirmedRequirements'?'Requirement ':'Ambiguity ')+(i+1)} value={item.text} disabled={busy} onSave={value=>editEvidence(key,i,value)}/>{key==='confirmedRequirements'&&item.text!==item.quote&&<p className="tiny muted">Reviewer-proposed wording — not confirmed by source.</p>}{item.text!==item.quote&&<blockquote>{item.quote}</blockquote>}{evidenceButton(item)}
   {key==='ambiguities'&&item.source==='REQUEST'&&current&&draft!.confirmedRequirements.some(a=>a.source==='CLARIFICATION')&&<div className="resolution-control"><label htmlFor={'resolve-'+item.start}>Link a confirmed client answer</label><select id={'resolve-'+item.start} value={links.find(r=>r.requestStart===item.start)?.clarificationStart??''} disabled={busy} onChange={e=>chooseLink(item.start,e.target.value)}><option value="">Keep unresolved</option>{draft!.confirmedRequirements.filter(a=>a.source==='CLARIFICATION').map(a=><option key={a.start} value={a.start}>{a.quote}</option>)}</select></div>}
  </div></article>):<Empty message={key==='confirmedRequirements'?'No confirmed requirement candidates were identified.':'No ambiguities identified in this draft.'}/>}
- function textRows(key:TextKey){const items=draft?.[key]??[];return items.length?items.map((item,i)=><article className="finding" key={key+i}>{key==='deliverables'?<input className="check-input" type="checkbox" aria-label={'Mark deliverable '+(i+1)+' complete'} checked={checked.includes(i)} disabled={busy} onChange={e=>setChecked(old=>e.target.checked?[...old,i]:old.filter(n=>n!==i))}/>:<span className="finding-index">{String(i+1).padStart(2,'0')}</span>}<div className="finding-body"><textarea className="edit-text" aria-label={key+' '+(i+1)} rows={Math.max(2,Math.min(6,Math.ceil(item.length/70)))} value={item} disabled={busy} onChange={e=>editText(key,i,e.target.value)}/>{key==='deliverables'&&draft?.deliverableEvidence[i]&&<>{item!==draft.deliverableEvidence[i].quote&&<p className="tiny muted">Reviewer-proposed deliverable — excluded from confirmed export.</p>}<blockquote>{draft.deliverableEvidence[i].quote}</blockquote>{evidenceButton(draft.deliverableEvidence[i])}</>}</div></article>):<Empty message="Nothing identified in this section."/>}
+ function textRows(key:TextKey){const items=draft?.[key]??[];return items.length?items.map((item,i)=><article className="finding" key={key+i}>{key==='deliverables'?<input className="check-input" type="checkbox" aria-label={'Mark deliverable '+(i+1)+' complete'} checked={checked.includes(i)} disabled={busy} onChange={e=>setChecked(old=>e.target.checked?[...old,i]:old.filter(n=>n!==i))}/>:<span className="finding-index">{String(i+1).padStart(2,'0')}</span>}<div className="finding-body"><FindingEditor key={(latestRevision?.id??0)+'-'+key+'-'+i} label={key+' '+(i+1)} value={item} disabled={busy} onSave={value=>editText(key,i,value)}/>{key==='deliverables'&&draft?.deliverableEvidence[i]&&<>{item!==draft.deliverableEvidence[i].quote&&<p className="tiny muted">Reviewer-proposed deliverable — excluded from confirmed export.</p>}{item!==draft.deliverableEvidence[i].quote&&<blockquote>{draft.deliverableEvidence[i].quote}</blockquote>}{evidenceButton(draft.deliverableEvidence[i])}</>}</div></article>):<Empty message="Nothing identified in this section."/>}
  const criterionOptions=draft?.confirmedRequirements.filter(i=>i.text===i.quote&&/^acceptance criteria\s*(?:is|are|:)/i.test(i.quote))??[];
  const conflictAnswers=draft?[...draft.confirmedRequirements,...draft.ambiguities].filter(i=>i.source==='CLARIFICATION'):[];
  const sectionTitle=sections.find(s=>s.key===active)?.label;
@@ -223,8 +242,10 @@ function Workspace(){
   <main className="workspace-main" id="workspace-main" tabIndex={-1}>
    <div className="workspace-heading"><div><div className="workspace-breadcrumb"><a href="#home">BriefReady</a><Icon name="chevron" size={13}/><span>Review workspace</span></div><h1>Project brief</h1><p>Review source material, resolve open findings and export the project brief.</p></div><div className="actions"><label className="export-format">Format <select aria-label="Export format" value={exportFormat} disabled={!current||busy} onChange={e=>setExportFormat(e.target.value==='rtf'?'rtf':'txt')}><option value="txt">Text (.txt)</option><option value="rtf">Editable (.rtf)</option></select></label><button className="button secondary small" type="button" disabled={!current||busy} onClick={download}><Icon name="download" size={15}/> Download</button><button className="button secondary small" type="button" disabled={!current||busy} onClick={printBrief}><Icon name="file" size={15}/> Print / PDF</button><button className="button primary small" type="button" disabled={!current||busy} onClick={()=>copy()}><Icon name="copy" size={15}/> Copy brief</button></div></div>
    <div className="workspace-layout">
-    <aside className="source-panel">
+    <aside className={"source-panel "+(compactSource?"source-compact":"")}>
      {selected&&draft&&<div ref={inspector} tabIndex={-1} className="evidence-inspector" role="region" aria-label="Source evidence"><div className="panel-heading"><div><Icon name="link" size={16}/><h2>Source evidence</h2></div><button type="button" className="text-link" onClick={()=>{setSelected(null);evidenceTrigger.current?.focus();}}>Close</button></div><p className="evidence-location tiny muted">{selected.source==='REQUEST'?'Original request':'Client clarification'} · Characters {selected.start}–{selected.end}</p><SourceHighlight text={selected.source==='REQUEST'?draft.originalRequest:draft.clarification} item={selected}/></div>}
+     {current&&<div className="mobile-source-summary"><div><strong>Source material</strong><p className="tiny muted">{request.length.toLocaleString()} characters · {clarification?'Client answers included':'No client answers yet'}</p></div><button type="button" className="button secondary small" aria-expanded={!compactSource} aria-controls="source-editor" disabled={busy} onClick={()=>setSourceExpanded(v=>!v)}>{compactSource?'Edit source':'Collapse source'}</button></div>}
+     <div id="source-editor" className="source-editor">
      <div className="panel-heading"><div><Icon name="quote" size={18}/> <h2>Source material</h2></div><button type="button" className="text-link" disabled={busy} onClick={loadExample}>Load example</button></div>
      <p className="panel-description">Original wording and client answers are kept intact.</p><form onSubmit={review} aria-label="Source material review">
       <label htmlFor="request">Original client request</label><textarea aria-describedby="request-limit" id="request" className="source-input" value={request} onChange={e=>sourceChanged('request',e.target.value)} maxLength={12000} disabled={busy} required placeholder="Paste a client email, message or project request…"/><div className="field-meta" id="request-limit"><span>Preserved verbatim</span><span>{request.length.toLocaleString()} / 12,000</span></div>
@@ -243,11 +264,11 @@ function Workspace(){
        <div className="checkpoint-actions"><button className="button secondary small" type="button" disabled={busy} onClick={clearCheckpoint}>Cancel preview</button><button className="button primary small" type="button" disabled={busy} onClick={restoreCheckpoint}>Restore source</button></div>
       </div>}
      </details>
-
+     </div>
     </aside>
     <section className="review-panel" aria-label="Review results" aria-busy={busy}><div className="result-anchor" ref={resultRef} tabIndex={-1} role="region" aria-label="Review results summary"/>
      <div className="panel-heading review-heading"><div><Icon name="file" size={18}/><h2>Review findings</h2></div><span className="mini-tag">{draft?(draft.mode==='AI_ASSISTED'?'AI assisted':'Rule-based'):'Not generated'}</span></div>
-     {draft?<><div className={"gate-summary "+(draft.decisionGate.status==="HUMAN_REVIEW"&&current&&!dirty?"gate-clear":"")}><div><span className="eyebrow">Review status</span><h3>{dirty?'Reviewer edits need review':draft.decisionGate.status==='HUMAN_REVIEW'?'Ready for human review':'Needs clarification'}</h3><p>{draft.decisionGate.explanation}</p></div><div className="gate-count"><strong>{draft.decisionGate.unresolved}</strong><span>Open findings</span></div></div><div className="review-metrics" role="group" aria-label="Review summary">{[{label:"Requirements",count:c.confirmed,key:"confirmed" as const},{label:"Conflicts",count:c.conflicts,key:"conflicts" as const},{label:"Open decisions",count:c.decisions,key:"decisions" as const},{label:"Deliverables",count:c.deliverables,key:"deliverables" as const}].map(m=><button key={m.key} type="button" onClick={()=>setActive(m.key)} aria-label={m.label+" summary"}><span>{m.label}</span><strong>{m.count}</strong></button>)}</div>
+     {draft?<><div className={"gate-summary "+(draft.decisionGate.status==="HUMAN_REVIEW"&&current&&!dirty?"gate-clear":"")}><div><span className="eyebrow">Review status</span><h3>{!current?'Source changes need review':dirty?'Reviewer edits need review':draft.decisionGate.status==='HUMAN_REVIEW'?'Ready for human review':'Needs clarification'}</h3><p>{draft.decisionGate.explanation}</p></div><div className="gate-count"><strong>{draft.decisionGate.unresolved}</strong><span>{current&&!dirty?'Open findings':'Previous review'}</span></div></div><div className="review-metrics" role="group" aria-label="Review summary">{[{label:"Requirements",count:c.confirmed,key:"confirmed" as const},{label:"Conflicts",count:c.conflicts,key:"conflicts" as const},{label:"Open decisions",count:c.decisions,key:"decisions" as const},{label:"Deliverables",count:c.deliverables,key:"deliverables" as const}].map(m=><button key={m.key} type="button" onClick={()=>setActive(m.key)} aria-label={m.label+" summary"}><span>{m.label}</span><strong>{m.count}</strong></button>)}</div>
       {draft.resolutionIssues.length>0&&<div className="inline-note" role="status"><Icon name="warning" size={17}/>{draft.resolutionIssues.join(' ')}</div>}
       {(!current||dirty)&&<div className="inline-note" role="status"><Icon name="warning" size={17}/>{!current?'Source text changed. Regenerate to update the analysis.':'Draft edited by reviewer. Modified claims are exported separately as unverified proposals.'}</div>}
       <div className="review-body"><nav className="review-tabs" aria-label="Review sections"><span className="review-nav-title">Review sections</span>{sections.map(s=><button type="button" key={s.key} aria-pressed={active===s.key} className={active===s.key?'selected':''} onClick={()=>setActive(s.key)}><Icon name={sectionIcons[s.key]} size={16}/><span className="review-nav-label">{s.label}</span><span className="review-nav-count">{c[s.key]}</span></button>)}</nav><div className="review-content">
