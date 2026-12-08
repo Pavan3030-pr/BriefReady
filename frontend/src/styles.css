@@ -152,3 +152,22 @@ main[tabindex="-1"]:focus{outline:none}
   .preview-bar .mini-tag,.preview-label .mini-tag,.preview-action .mini-tag{white-space:normal}
   .closing .button{max-width:100%;white-space:normal;text-align:center}
 }
+
+
+/* Local document export: retain the workspace design and keep print content out of screen layout. */
+.workspace-heading .actions{flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.export-format{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink)}
+.export-format select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid #90858e;border-radius:6px;padding:8px 5px;min-height:38px;max-width:100%}
+.print-brief{display:none}
+@media(max-width:760px){.workspace-heading .actions{justify-content:flex-start;width:100%}.workspace-heading{flex-wrap:wrap}.workspace-heading>div{min-width:0}}
+@page{size:A4;margin:18mm}
+@media print{
+  body:has(.print-brief){margin:0;background:#fff;color:#1c1820}
+  .app-shell:has(.print-brief){min-height:0;background:#fff}
+  .app-shell:has(.print-brief)>:not(.print-brief){display:none!important}
+  .print-brief{display:block!important;font-family:Arial,Helvetica,sans-serif;font-size:10pt;line-height:1.5;color:#1c1820;width:auto;max-width:none}
+  .print-brief h1{font-size:22pt;color:#513c63;margin:0 0 9pt;letter-spacing:-.02em}
+  .print-brief .print-kicker{font-size:9pt;font-weight:bold;text-transform:uppercase;letter-spacing:.08em;margin:0 0 5pt}
+  .print-brief .print-subtitle{font-size:10pt;border-bottom:1px solid #b1a5b8;padding-bottom:10pt;margin-bottom:12pt}
+  .print-brief pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;margin:0;orphans:3;widows:3}
+}
