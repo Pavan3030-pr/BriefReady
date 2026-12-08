@@ -43,7 +43,8 @@ def main():
     health=json.loads(call(base,"/api/v1/health")[0])
     assert health["status"]=="ok" and health["aiConfigured"] is True
     assert health["reviewPolicy"]=="two-pass-independent-v2"
-    passed("Anonymous health and configured AI")
+    assert health.get("releaseContract")=="m11-final-20261208-v1"
+    passed("Anonymous health, configured AI and final release contract")
     html,headers=call(base,"/")
     assert "no-cache" in headers.get("Cache-Control","")
     assert headers.get("Strict-Transport-Security")=="max-age=31536000"
@@ -100,7 +101,21 @@ def main():
     except urllib.error.HTTPError as err:
         assert err.code==403
     passed("Cross-site review rejection")
-    report={"url":base,"passed":len(checks),"checks":checks,"scope":"anonymous synthetic release acceptance; no production load testing"}
+    source="The API must respond within 200 ms. The API must respond in at least 1 second."
+    draft=json.loads(call(base,"/api/v1/briefs",{"request":source,"allowExternalAi":False})[0])
+    assert draft["conflicts"] and not draft["confirmedRequirements"]
+    passed("Normalized duration contradiction remains blocked")
+    draft=json.loads(call(base,"/api/v1/briefs",{"request":"Make the dashboard modern.","clarification":"Build a contact form.","allowExternalAi":False,"resolutions":[{"requestStart":0,"clarificationStart":0}]})[0])
+    assert draft["resolutionIssues"] and not draft["resolvedAmbiguities"]
+    passed("Unrelated clarification cannot retire ambiguity")
+    req=urllib.request.Request(base+"/api/v1/briefs",data=b'{"request":"Build a report.","allowExternalAi":false,"allowExternalAi":true}',headers={"Content-Type":"application/json"})
+    try:
+        with urllib.request.urlopen(req,timeout=30):
+            raise AssertionError("Duplicate consent field was accepted")
+    except urllib.error.HTTPError as err:
+        assert err.code==400
+    passed("Ambiguous JSON consent rejected")
+    report={"url":base,"releaseContract":health["releaseContract"],"passed":len(checks),"checks":checks,"scope":"anonymous synthetic release acceptance; no production load testing"}
     Path(args.output).write_text(json.dumps(report,indent=2)+"\n")
     print("FINAL PUBLIC RELEASE ACCEPTANCE PASSED",flush=True)
 if __name__=="__main__":

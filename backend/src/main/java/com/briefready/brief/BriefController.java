@@ -10,7 +10,7 @@ public class BriefController {
     private final RuleBasedBriefService service;
     public BriefController(RuleBasedBriefService service){this.service=service;}
     @GetMapping("/health")
-    public Map<String,Object> health(){return Map.of("status","ok","aiConfigured",service.aiConfigured(),"reviewPolicy","two-pass-independent-v2");}
+    public Map<String,Object> health(){return Map.of("status","ok","aiConfigured",service.aiConfigured(),"reviewPolicy","two-pass-independent-v2","releaseContract","m11-final-20261208-v1");}
     @PostMapping("/briefs")
     public ResponseEntity<BriefDraft> generate(@Valid @RequestBody BriefRequest request){
         var segments=SourceEvidence.segments(request.request(),request.clarification());
