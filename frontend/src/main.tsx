@@ -4,6 +4,7 @@ import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {generateBrief,type BriefDraft,type EvidenceItem,type Resolution,type ConflictChoice,type CriterionLink} from './api';
 import {encodeCheckpoint,decodeCheckpoint,MAX_CHECKPOINT_BYTES,type SourceCheckpoint} from './checkpoint';
+import {makeRevision,compareRevisions,REVISION_LIMIT,type ReviewRevision} from './revisions';
 import './styles.css';
 
 const EXAMPLE='We need a customer portal. The portal must include a contact form. The portal must allow customers to download invoices. The portal must include login. The portal must not include login. Make it modern and fast. Budget is flexible. Deadline soon.';
@@ -111,6 +112,12 @@ function Workspace(){
  const [printContent,setPrintContent]=useState<string|null>(null);
  const [pendingCheckpoint,setPendingCheckpoint]=useState<SourceCheckpoint|null>(null);
  const importSequence=useRef(0);
+ const [history,setHistory]=useState<ReviewRevision[]>([]);
+ const [baselineId,setBaselineId]=useState<number|null>(null);
+ const revisionSequence=useRef(0);
+ const latestRevision=history.at(-1);
+ const baseline=history.find(r=>r.id===baselineId&&r.id!==latestRevision?.id)??history.at(-2);
+ const revisionChanges=baseline&&latestRevision?compareRevisions(baseline,latestRevision):[];
  const current=!!draft&&draft.originalRequest===request&&draft.clarification===clarification;
  useEffect(()=>{const clear=()=>setPrintContent(null);window.addEventListener('afterprint',clear);return()=>window.removeEventListener('afterprint',clear)},[]);
  const c=counts(draft);
@@ -130,6 +137,7 @@ function Workspace(){
   setLinks(safe&&draft?draft.resolvedAmbiguities.map(r=>({requestStart:r.original.start,clarificationStart:r.answer.start})):[]);
   setConflictChoices([]);setCriterionLinks([]);
  };
+ function clearHistory(){setHistory([]);setBaselineId(null);revisionSequence.current=0;}
  function clearCheckpoint(){importSequence.current++;setPendingCheckpoint(null);}
  function saveCheckpoint(){
   if(busy||!request.trim())return;
@@ -150,16 +158,16 @@ function Workspace(){
  function restoreCheckpoint(){
   if(!pendingCheckpoint||busy||requestInFlight.current)return;
   if((request||draft)&&!window.confirm('Replace the workspace with this checkpoint? Generated findings, reviewer edits, selections and AI consent will be cleared.'))return;
-  setRequest(pendingCheckpoint.request);setClarification(pendingCheckpoint.clarification);setAllowAi(false);
+  clearHistory();setRequest(pendingCheckpoint.request);setClarification(pendingCheckpoint.clarification);setAllowAi(false);
   setDraft(null);setDirty(false);setSelected(null);setChecked([]);setLinks([]);setConflictChoices([]);setCriterionLinks([]);
   setActive('confirmed');setPrintContent(null);clearCheckpoint();setError('');
   setNotice('Source restored. Generate a fresh review when ready. External AI remains off.');
  }
- function loadExample(){if((request||draft)&&!window.confirm('Replace the current request and draft with the example?'))return;clearCheckpoint();setRequest(EXAMPLE);setClarification('');setDraft(null);setSelected(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setDirty(false);setError('');setNotice('Example loaded. Select Generate review to analyze it.');}
- function reset(){if((request||draft)&&!window.confirm('Clear this session and start a new brief?'))return;clearCheckpoint();setRequest('');setClarification('');setAllowAi(false);setDraft(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setSelected(null);setDirty(false);setError('');setNotice('');setActive('confirmed');}
+ function loadExample(){if((request||draft)&&!window.confirm('Replace the current request and draft with the example?'))return;clearCheckpoint();clearHistory();setRequest(EXAMPLE);setClarification('');setDraft(null);setSelected(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setDirty(false);setError('');setNotice('Example loaded. Select Generate review to analyze it.');}
+ function reset(){if((request||draft)&&!window.confirm('Clear this session and start a new brief?'))return;clearCheckpoint();clearHistory();setRequest('');setClarification('');setAllowAi(false);setDraft(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setSelected(null);setDirty(false);setError('');setNotice('');setActive('confirmed');}
  async function review(e?:FormEvent,choices=conflictChoices,criteria=criterionLinks){e?.preventDefault();if(!request.trim()||busy||requestInFlight.current)return;if((dirty||checked.length>0)&&!window.confirm('Regenerating replaces draft edits and checklist selections. Continue?'))return;
   requestInFlight.current=true;setBusy(true);setError('');setNotice('');
-  try{const next=await generateBrief(request,clarification,allowAi,links,choices,criteria);setDraft(next);setFocusResults(true);setDirty(false);setSelected(null);setChecked([]);setNotice(next.generationNote);setActive(next.confirmedRequirements.length?'confirmed':next.ambiguities.length?'ambiguities':'decisions');
+  try{const next=await generateBrief(request,clarification,allowAi,links,choices,criteria);const revision=makeRevision(++revisionSequence.current,next);setHistory(previous=>[...previous,revision].slice(-REVISION_LIMIT));setDraft(next);setFocusResults(true);setDirty(false);setSelected(null);setChecked([]);setNotice(next.generationNote);setActive(next.confirmedRequirements.length?'confirmed':next.ambiguities.length?'ambiguities':'decisions');
    setLinks(next.resolvedAmbiguities.map(r=>({requestStart:r.original.start,clarificationStart:r.answer.start})));
    setConflictChoices(next.resolvedConflicts.map(r=>({keptStart:r.kept.start,supersededStart:r.superseded.start,clarificationStart:r.answer.start})));
    setCriterionLinks(next.acceptanceChecks.flatMap(x=>x.linkedCriterion?[{deliverableSource:x.deliverable.source,deliverableStart:x.deliverable.start,criterionSource:x.linkedCriterion.source,criterionStart:x.linkedCriterion.start}]:[]));
@@ -253,6 +261,23 @@ function Workspace(){
      </>:<div className="empty-workspace" aria-live="polite"><div className="empty-icon"><Icon name="file" size={30}/></div><h2>{busy?'Reviewing your request':'No review generated'}</h2><p>{busy?'Analyzing the source material.':'Paste the original client request and generate a review. Your requirements, ambiguities and decisions will appear here.'}</p>{!busy&&<button className="button secondary small" type="button" onClick={loadExample}>Try the example <Icon name="arrow" size={15}/></button>}<div className="empty-features"><span><Icon name="quote" size={15}/> Exact source evidence</span><span><Icon name="layers" size={15}/> Conflicts and decisions</span><span><Icon name="lock" size={15}/> Editable export</span></div></div>}
     </section>
    </div>
+   {latestRevision&&<details className="revision-panel"><summary>Review history <span>{history.length} of {REVISION_LIMIT} retained</span></summary>
+    <div className="revision-body" role="region" aria-label="Review revision history">
+     <p className="tiny muted">Compare successful generated reviews in this session. Exact source wording is compared, not semantic equivalence. A wording change appears as a removal and addition. AI modes can differ; a removed finding is not necessarily resolved.</p>
+     <p className="tiny muted">History excludes reviewer edits and checklist selections. It is cleared on reload, New brief, example replacement or checkpoint restoration.</p>
+     {baseline&&latestRevision?<><div className="revision-toolbar">
+      <label htmlFor="revision-baseline">Compare against <select id="revision-baseline" value={baseline.id} onChange={e=>setBaselineId(Number(e.target.value))}>{history.slice(0,-1).map(r=><option key={r.id} value={r.id}>Review {r.id}</option>)}</select></label>
+      <strong>Latest: Review {latestRevision.id}</strong></div>
+      <div className="revision-status"><div><span>Earlier review {baseline.id}</span><strong>{baseline.status==='HUMAN_REVIEW'?'Human review':'Needs clarification'}</strong><p>{baseline.unresolved} open findings · {baseline.mode==='AI_ASSISTED'?'AI assisted':'Rule-based'}</p></div><div><span>Latest review {latestRevision.id}</span><strong>{latestRevision.status==='HUMAN_REVIEW'?'Human review':'Needs clarification'}</strong><p>{latestRevision.unresolved} open findings · {latestRevision.mode==='AI_ASSISTED'?'AI assisted':'Rule-based'}</p></div></div>
+      <p className="tiny">Original request: {baseline.originalRequest===latestRevision.originalRequest?'unchanged':'changed'} · Client answers: {baseline.clarification===latestRevision.clarification?'unchanged':'changed'}</p>
+      {(!current||dirty)&&<p className="revision-warning">Comparison reflects generated reviews, not current unreviewed source changes or edits.</p>}
+      {revisionChanges.map(category=><section className="revision-category" key={category.title} aria-label={category.title+' changes'}><h3>{category.title}</h3><p className="tiny muted">{category.added.length} added · {category.removed.length} removed</p>
+        {category.added.map((f,i)=><p className="revision-added" key={'add-'+i}><strong>Added:</strong> {f.label}</p>)}
+        {category.removed.map((f,i)=><p className="revision-removed" key={'remove-'+i}><strong>Removed:</strong> {f.label}</p>)}
+        {!category.added.length&&!category.removed.length&&<p className="tiny muted">No exact finding changes.</p>}
+      </section>)}
+     </>:<p className="tiny">Generate another review to compare it with the first.</p>}
+    </div></details>}
    {error&&<div role="alert" className="message error"><Icon name="warning" size={18}/>{error}</div>}
    <div role="status" aria-live="polite" className={notice?'message notice':'visually-hidden'}>{notice}</div>
    <footer className="workspace-footer"><span>BriefReady · Team TechGaint</span><span>Source-grounded draft · Human review required</span></footer>

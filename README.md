@@ -167,3 +167,6 @@ docs/         Application screenshots
 
 ### Source recovery
 The workspace supports explicit portable JSON source checkpoints. Save the original request and client answers, reopen the file to preview, then restore and generate a fresh review. The file contains private source text, not generated findings, reviewer edits or AI consent. Restoring clears previous findings and selections and turns external AI off. No automatic local storage, server persistence or upload is used.
+
+### Review comparison
+Up to eight successful generated reviews are retained in session memory for exact source-linked finding comparison. Changes are grouped as added or removed confirmed requirements, ambiguities, deliverables and conflict witnesses; the comparison includes generation mode and decision-gate state. This is not semantic equivalence, approval history or persistent storage. Reviewer edits are excluded, and replacing or resetting the project clears history.

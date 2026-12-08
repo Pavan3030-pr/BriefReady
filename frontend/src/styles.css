@@ -281,3 +281,25 @@ main[tabindex="-1"]:focus{outline:none}
 @media(max-width:850px){.product-hero{grid-template-columns:minmax(0,1fr);padding:32px 0;gap:28px}.product-section,.method-section{grid-template-columns:minmax(0,1fr);gap:20px}.product-description{max-width:600px}.product-intro h1{font-size:clamp(34px,6vw,54px)}}
 @media(max-width:760px){.workspace-main{padding:16px 12px}.workspace-layout{grid-template-columns:minmax(0,1fr);gap:12px}.source-panel{padding:14px}.gate-summary{padding:13px 12px}.gate-summary p{font-size:12px}.gate-summary h3{font-size:18px}.workspace-heading h1{font-size:27px}.review-metrics button{padding:11px}.review-tabs button .review-nav-label{font-size:12px}.empty-workspace{min-height:320px}.feature-list,.method-grid{grid-template-columns:minmax(0,1fr);gap:16px}.feature-row{flex-direction:row;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px}.feature-row:last-child{border-bottom:0}.feature-icon{flex:none}.specimen-head,.specimen-source,.specimen-result,.specimen-footer{padding-left:14px;padding-right:14px}.product-actions .button{white-space:normal}.product-privacy{align-items:flex-start}.site-footer{margin-top:8px}}
 @media(max-width:400px){.product-hero{gap:22px}.product-intro h1{font-size:36px}.product-lead{font-size:20px}.specimen-row{grid-template-columns:minmax(0,1fr);gap:5px}.specimen-head,.specimen-footer{flex-wrap:wrap}.specimen-mode,.specimen-footer>span{text-align:left}.workspace-heading .actions{justify-content:flex-start}.gate-count{min-width:58px}.gate-count strong{font-size:25px}}
+
+
+/* Generated-review comparison, kept out of the primary editing surface. */
+.revision-panel{margin-top:16px;border:1px solid var(--line);background:var(--surface);border-radius:6px;min-width:0}
+.revision-panel summary{cursor:pointer;padding:14px 18px;font-size:14px;font-weight:650}
+.revision-panel summary span{font-size:12px;font-weight:500;color:var(--muted);margin-left:10px}
+.revision-body{padding:0 18px 18px;min-width:0;overflow-wrap:anywhere}
+.revision-body>p{margin:6px 0}
+.revision-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin:14px 0}
+.revision-toolbar label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.revision-toolbar select{min-height:38px;border:1px solid #90858e;background:var(--paper);color:var(--ink);border-radius:4px;padding:5px 8px;font:inherit}
+.revision-toolbar>strong{font-size:13px}
+.revision-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:4px;margin-bottom:12px}
+.revision-status>div{padding:12px;min-width:0}
+.revision-status>div+div{border-left:1px solid var(--line)}
+.revision-status span,.revision-status p{font-size:12px;color:var(--muted);display:block}
+.revision-status strong{display:block;font-size:15px;margin:4px 0}
+.revision-category{border-top:1px solid var(--line);padding:12px 0 4px;margin-top:12px}
+.revision-category h3{font-size:14px;font-weight:650;margin-bottom:4px}
+.revision-added,.revision-removed,.revision-warning{font-size:13px;padding:8px 10px;margin:6px 0;border-left:2px solid #624975;background:#eee8f1;color:#4c3d56}
+.revision-removed,.revision-warning{border-left-color:#986b43;background:#f3e9dc;color:#754719}
+@media(max-width:400px){.revision-panel summary,.revision-body{padding-left:12px;padding-right:12px}.revision-status{grid-template-columns:minmax(0,1fr)}.revision-status>div+div{border-left:0;border-top:1px solid var(--line)}}
