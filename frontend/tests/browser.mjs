@@ -236,6 +236,38 @@ try{
   await backupPage.getByRole('button',{name:'New brief',exact:true}).click();
   assert.equal(await backupPage.locator('.revision-panel').count(),0);
   await backupPage.close();
+  // A tampered API result must never enter the workspace or confirmed export.
+  const evidencePage=await context.newPage();
+  evidencePage.on('pageerror',e=>errors.push(e.message));
+  await evidencePage.goto(origin+'/#workspace');
+  const roundOne='Build a modern five-page website ASAP. Include online payments. We will provide the content.';
+  await evidencePage.getByLabel('Original client request').fill(roundOne);
+  await evidencePage.route('**/api/v1/briefs',async route=>{
+    const response=await route.fetch();
+    const bad=await response.json();
+    bad.confirmedRequirements[0].text='Unsupported extra feature';
+    await route.fulfill({response,json:bad});
+  });
+  await evidencePage.getByRole('button',{name:'Generate review',exact:true}).click();
+  await wait(evidencePage.getByRole('alert'));
+  assert.ok((await evidencePage.getByRole('alert').textContent()).includes('evidence validation'));
+  assert.equal(await evidencePage.getByLabel('Original client request').inputValue(),roundOne);
+  assert.ok(await evidencePage.getByRole('button',{name:'Copy brief',exact:true}).isDisabled());
+  await evidencePage.unroute('**/api/v1/briefs');
+  await evidencePage.getByRole('button',{name:'Generate review',exact:true}).click();
+  await wait(evidencePage.getByLabel('Requirement 1',{exact:true}));
+  assert.equal(await evidencePage.getByLabel('Requirement 1',{exact:true}).inputValue(),'five-page website');
+  await evidencePage.getByRole('button',{name:'Original request',exact:true}).first().click();
+  await wait(evidencePage.getByRole('region',{name:'Source evidence'}));
+  assert.equal(await evidencePage.getByRole('region',{name:'Source evidence'}).locator('mark').textContent(),'five-page website');
+  await evidencePage.screenshot({path:'test-results/round-one-evidence.png',fullPage:true});
+  await evidencePage.getByLabel('Requirement 1',{exact:true}).fill('Unsupported extra feature');
+  await evidencePage.getByRole('button',{name:'Copy brief',exact:true}).click();
+  const evidenceExport=await evidencePage.evaluate(()=>navigator.clipboard.readText());
+  assert.ok(!evidenceExport.split('Reviewer-proposed requirements (unverified)')[0].includes('Unsupported extra feature'));
+  assert.ok(evidenceExport.includes('Reviewer-proposed requirements (unverified)'));
+  assert.ok(evidenceExport.includes('Unsupported extra feature'));
+  await evidencePage.close();
   const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const m=await mobile.newPage();
   m.on('pageerror',e=>errors.push(e.message));

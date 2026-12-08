@@ -73,6 +73,12 @@ def evaluate(base, cases, ai=False):
         confirmed_ids={identity(i) for i in draft["confirmedRequirements"]}
         ambiguous_ids={identity(i) for i in draft["ambiguities"]}
         conflict_ids={identity(i) for c in draft["conflicts"] for i in (c["first"],c["second"])}
+        if any(i["text"] != i["quote"] for i in draft["confirmedRequirements"]):
+            integrity_errors += 1
+            errors.append("Confirmed claim text differs from source")
+        if [i["quote"] for i in draft["deliverableEvidence"]] != draft["deliverables"]:
+            integrity_errors += 1
+            errors.append("Deliverable list differs from source evidence")
         if confirmed_ids & ambiguous_ids or confirmed_ids & conflict_ids:
             integrity_errors += 1
             errors.append("Conflicting or ambiguous evidence also marked confirmed")

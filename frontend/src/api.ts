@@ -1,3 +1,4 @@
+import {validateReview} from './reviewEvidence';
 export type EvidenceItem={text:string;quote:string;source:'REQUEST'|'CLARIFICATION';start:number;end:number};
 export type Resolution={requestStart:number;clarificationStart:number};
 export type ConflictChoice={keptStart:number;supersededStart:number;clarificationStart:number};
@@ -16,5 +17,6 @@ export async function generateBrief(request:string,clarification='',allowExterna
   if(response.status===413)throw new Error('The request is too large. Shorten the source text.');
   if(response.status===400){const error=await response.json().catch(()=>null);throw new Error(error?.code==='TOO_MANY_EXCERPTS'?'Use no more than 200 sentence or line excerpts per review.':'Enter a valid request (1–12,000 characters) and clarification (up to 6,000).');}
   if(!response.ok)throw new Error('The review service is unavailable. Please retry.');
-  return response.json() as Promise<BriefDraft>;
+  const draft=await response.json().catch(()=>null);
+  return validateReview(draft as BriefDraft,request,clarification);
 }

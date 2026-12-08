@@ -35,7 +35,8 @@ final class ClarificationRelevance {
         words("menu|catalogue|catalog"),words("booking|appointments"),words("inventory|stock"));
     private static final Pattern UNRESOLVED_SCOPE=words("if|unless|either|or|depending|optional|whether|might|could|maybe");
     private static final Pattern NON_ANSWER=words("not|never|without|no|exclude|prohibit|ignore|hypothetical|example");
-    static List<String> missing(String original,String answer){
+    static List<String> missing(String original,String answer){return missing(original,answer,original);}
+    static List<String> missing(String original,String answer,String context){
         var missing=new LinkedHashSet<String>();
         var dimensions=DIMENSIONS.stream().filter(d->d.question().matcher(original).find()).toList();
         if(NON_ANSWER.matcher(answer).find()||RequirementClarity.blocked(answer))
@@ -48,6 +49,11 @@ final class ClarificationRelevance {
         var anchors=ANCHORS.stream().filter(a->a.matcher(original).find()).toList();
         if(!anchors.isEmpty()&&anchors.stream().anyMatch(a->!a.matcher(answer).find()))
             missing.add("the original feature or operation");
+        // A design qualifier extracted from a quantified website sentence
+        // still refers to that website, not any unrelated screen or system.
+        if(!original.equals(context)&&words("modern|nice|professional|simple|intuitive").matcher(original).matches()
+            &&words("website").matcher(context).find()&&!words("website|site").matcher(answer).find())
+            missing.add("the original website");
         // An explicit conditional/alternative decision is not established merely by a
         // related capability. Keep it open until a reviewer obtains an unambiguous restatement.
         if(UNRESOLVED_SCOPE.matcher(original).find())missing.add("the conditional scope or alternative");

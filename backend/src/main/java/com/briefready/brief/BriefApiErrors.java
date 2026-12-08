@@ -25,5 +25,9 @@ public class BriefApiErrors {
     ResponseEntity<ApiError> tooMany(){
         return ResponseEntity.badRequest().body(new ApiError("TOO_MANY_EXCERPTS","Use no more than 200 sentence or line excerpts per review."));
     }
+    @ExceptionHandler(EvidenceLock.InvalidEvidence.class)
+    ResponseEntity<ApiError> invalidEvidence(){
+        return ResponseEntity.status(503).body(new ApiError("EVIDENCE_VALIDATION_FAILED","The review did not pass evidence validation. Please retry."));
+    }
     static final class TooManyExcerpts extends RuntimeException {}
 }

@@ -100,7 +100,7 @@ function editableRtf(text:string){
  return '{\\rtf1\\ansi\\uc1\\deff0{\\fonttbl{\\f0 Arial;}}\\paperw11907\\paperh16840\\margl1020\\margr1020\\margt1020\\margb1020\\fs22\\pard\\sa100 '+encoded+'\\par}';
 }
 function SourceHighlight({text,item}:{text:string;item:EvidenceItem}){
- if(text.slice(item.start,item.end)!==item.quote)return <p>{text}</p>;
+ if(text.slice(item.start,item.end)!==item.quote)return <p role="alert">Source evidence could not be verified. Regenerate the review.</p>;
  return <p>{text.slice(0,item.start)}<mark>{text.slice(item.start,item.end)}</mark>{text.slice(item.end)}</p>;
 }
 function Workspace(){

@@ -97,7 +97,8 @@ public class RuleBasedBriefService {
                 continue;
             }
             var item=candidate.get();
-            var missing=ClarificationRelevance.missing(item.quote(),answer.quote());
+            var context=segments.stream().filter(s->s.source().equals(item.source())&&s.start()==item.start()).findFirst().map(SourceEvidence.Segment::context).orElse(item.quote());
+            var missing=ClarificationRelevance.missing(item.quote(),answer.quote(),context);
             if(!missing.isEmpty()){
                 issues.add("Clarification remains open for “"+item.quote()+"”: the selected answer does not establish "+String.join(", ",missing)+".");
                 continue;
@@ -118,9 +119,9 @@ public class RuleBasedBriefService {
         String note=review.isPresent()?"AI extraction and independent semantic recheck with server-owned source evidence. Review all suggestions."
             :input.aiAllowed()?"AI unavailable or response invalid; conservative rule-based draft used."
             :"Local rule-based draft; no external AI request was sent.";
-        return new BriefDraft(original,List.copyOf(confirmed),List.copyOf(unclear),List.copyOf(missing),
+        return EvidenceLock.validate(new BriefDraft(original,List.copyOf(confirmed),List.copyOf(unclear),List.copyOf(missing),
             List.copyOf(deliverables.keySet()),List.copyOf(questions),review.isPresent()?"AI_ASSISTED":"RULE_BASED_DRAFT",
-            clarification,List.copyOf(conflicts),gate,note,List.copyOf(deliverables.values()),List.copyOf(resolved),ledger,checks,resolution.resolved(),List.copyOf(issues));
+            clarification,List.copyOf(conflicts),gate,note,List.copyOf(deliverables.values()),List.copyOf(resolved),ledger,checks,resolution.resolved(),List.copyOf(issues)),segments);
     }
     private static boolean clearCandidate(SourceEvidence.Segment s,Optional<AiReviewClient.Review> review){
         String q=s.quote();
