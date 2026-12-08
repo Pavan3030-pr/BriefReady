@@ -10,7 +10,19 @@ WORKDIR /app
 COPY backend/pom.xml ./
 COPY backend/src ./src
 COPY --from=frontend /app/dist ./src/main/resources/static
-RUN mvn -B -ntp package
+# Retry only a dependency-transfer rate limit, never a failed test or compilation.
+RUN set -eu; \
+    attempt=1; \
+    while true; do \
+      if mvn -U -B -ntp package > /tmp/maven-build.log 2>&1; then \
+        cat /tmp/maven-build.log; rm -f /tmp/maven-build.log; break; \
+      else \
+        status=$?; cat /tmp/maven-build.log; \
+        if [ "$attempt" -ge 3 ] || ! grep -Eiq 'Could not transfer artifact .*status code: 429' /tmp/maven-build.log || grep -Eiq 'There are test failures|COMPILATION ERROR|Failures: [1-9][0-9]*|Errors: [1-9][0-9]*' /tmp/maven-build.log; then exit "$status"; fi; \
+        echo "Maven Central dependency transfer rate-limited; bounded retry $attempt of 2"; \
+        sleep "$((attempt * 20))"; attempt="$((attempt + 1))"; \
+      fi; \
+    done
 
 FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
