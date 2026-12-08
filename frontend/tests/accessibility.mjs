@@ -8,6 +8,17 @@ const source='The app must include a contact form. Make it modern. The app must 
 const output=[];
 await mkdir('test-results',{recursive:true});
 const wait=async loc=>loc.waitFor({state:'visible',timeout:15000});
+async function assertReflow(page,label){
+  const detail=await page.evaluate(()=>{
+    const viewport=document.documentElement.clientWidth;
+    const overflow=[...document.querySelectorAll('body *')].filter(el=>{
+      const r=el.getBoundingClientRect();
+      return r.width>0&&r.height>0&&r.right>viewport+1&&getComputedStyle(el).position!=='fixed';
+    }).slice(0,15).map(el=>({tag:el.tagName,className:typeof el.className==='string'?el.className:'svg',right:Math.round(el.getBoundingClientRect().right)}));
+    return {viewport,scrollWidth:document.documentElement.scrollWidth,overflow};
+  });
+  assert.ok(detail.scrollWidth<=detail.viewport+1,label+' '+JSON.stringify(detail));
+}
 async function audit(page,browser,state){
   // Inject the pinned, test-only auditor as script text, not a network resource.
   const result=await page.evaluate(async source=>{
@@ -64,13 +75,13 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     assert.ok(await page.getByRole('button',{name:'Download',exact:true}).isDisabled());
     for(const width of [768,320]){
       await page.setViewportSize({width,height:900});
-      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' workspace overflow at '+width);
+      await assertReflow(page,name+' workspace overflow at '+width);
     }
     await audit(page,name,'320px workspace');
     await page.screenshot({path:'test-results/accessibility-'+name+'-320.png',fullPage:true});
     await page.getByRole('link',{name:'Home',exact:true}).click();
     await wait(page.getByRole('heading',{name:'Clarity before commitment.'}));
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' landing overflow at 320');
+    await assertReflow(page,name+' landing overflow at 320');
     await audit(page,name,'320px landing');
     assert.deepEqual(errors,[],name+' runtime errors');
     await ctx.close();

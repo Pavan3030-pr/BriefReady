@@ -137,3 +137,18 @@ main[tabindex="-1"]:focus{outline:none}
 .result-anchor:focus-visible{outline:2px solid #624975;outline-offset:-2px;min-height:2px}
 @media(max-width:360px){.site-nav{gap:8px;padding:0 12px}.site-nav .button.small{font-size:12px;padding:8px}.site-nav .brand{font-size:17px;gap:5px}.site-nav .brand svg{width:25px}.showcase-caption{flex-wrap:wrap}.showcase-caption span:last-child{white-space:normal}.preview-action{flex-wrap:wrap}.app-header .brand{gap:5px}.app-header-end{flex-wrap:wrap}.gate-summary{gap:8px}.gate-count{min-width:60px}.workspace-heading .actions{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
+
+/* Narrow viewport reflow must work with each browser's native font metrics. */
+@media(max-width:400px){
+  .hero-layout,.preview-body,.product-section,.method-section,.method-grid{grid-template-columns:minmax(0,1fr)}
+  .hero-layout>*,.preview-body>*,.product-section>*,.method-section>*,.method-grid>*,.feature-row>*{min-width:0}
+  .feature-row{grid-template-columns:22px 36px minmax(0,1fr)}
+  .hero h1{font-size:clamp(36px,11.5vw,46px);overflow-wrap:anywhere}
+  .section-intro h2,.closing h2{overflow-wrap:anywhere}
+  .site-nav{flex-wrap:wrap;justify-content:space-between;gap:8px}
+  .site-nav .button{white-space:normal;max-width:100%;text-align:center}
+  .showcase-caption,.preview-bar,.preview-action,.showcase-bottom{flex-wrap:wrap}
+  .preview-title,.preview-label,.preview-line>div,.showcase-caption>span,.showcase-bottom>span{min-width:0;overflow-wrap:anywhere}
+  .preview-bar .mini-tag,.preview-label .mini-tag,.preview-action .mini-tag{white-space:normal}
+  .closing .button{max-width:100%;white-space:normal;text-align:center}
+}
