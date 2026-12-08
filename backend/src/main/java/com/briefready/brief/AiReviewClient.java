@@ -52,6 +52,7 @@ public class AiReviewClient {
     private final AiReviewBudget budget;
     private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final Semaphore slots=new Semaphore(2);
+    private final ProviderCooldown cooldown=new ProviderCooldown(Duration.ofSeconds(30));
     public AiReviewClient(ObjectMapper json,String key,String model){
         this(json,key,model,6,120);
     }
@@ -67,11 +68,17 @@ public class AiReviewClient {
     boolean configured() { return !key.isBlank() && Set.of("openai/gpt-oss-120b","openai/gpt-oss-20b").contains(model); }
     Optional<Review> review(List<SourceEvidence.Segment> segments) {
         if(!configured()||segments.isEmpty()||segments.size()>80||!slots.tryAcquire()) return Optional.empty();
+        boolean admitted=false;
+        boolean attempted=false;
+        boolean succeeded=false;
         try {
+            if(!cooldown.admit())return Optional.empty();
+            admitted=true;
             if(!budget.reserve()){
                 LOG.info("AI review fallback: instance budget exhausted");
                 return Optional.empty();
             }
+            attempted=true;
             var retry=new AiPassRetry(REVIEW_DEADLINE,budget::reserve);
             var data=segments.stream().map(s->Map.of("id",s.id(),"source",s.source(),"text",s.quote())).toList();
             var candidate=retry.run("extract",PROVIDER_DEADLINE,timeout->classify(data,EXTRACTION_PROMPT,segments.size(),timeout));
@@ -83,12 +90,20 @@ public class AiReviewClient {
             var combined=intersect(candidate.get(),verified.get());
             long disagreements=candidate.get().labels().entrySet().stream().filter(x->!x.getValue().equals(verified.get().labels().get(x.getKey()))).count();
             LOG.debug("AI review accepted: excerpt count {}, label disagreements {}, potential conflicts {}",segments.size(),disagreements,combined.conflicts().size());
+            succeeded=true;
             return Optional.of(combined);
         } catch(InterruptedException ex) {
             Thread.currentThread().interrupt();return Optional.empty();
         } catch(TimeoutException ex) { LOG.info("AI review fallback: deadline exceeded"); return Optional.empty(); }
         catch(Exception ex) { LOG.info("AI review fallback: {}",ex.getClass().getSimpleName()); return Optional.empty(); }
-        finally {slots.release();}
+        finally {
+            if(admitted){
+                if(succeeded)cooldown.succeeded();
+                else if(attempted)cooldown.failed();
+                else cooldown.abandoned();
+            }
+            slots.release();
+        }
     }
     private Optional<Review> classify(Object data,String instruction,int count,Duration timeout) throws Exception {
             var body=Map.of("model",model,"temperature",0,"max_completion_tokens",4000,

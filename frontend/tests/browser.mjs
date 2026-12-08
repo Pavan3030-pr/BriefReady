@@ -31,7 +31,16 @@ try{
   assert.ok(await page.getByRole('button',{name:'Generate review',exact:true}).isDisabled());
   const input='The app must include a contact form. Make it modern. The app must include login. The app must not include login.';
   await page.getByLabel('Original client request').fill(input);
-  await generate('Generate review');
+  // Multiple form submissions in one event-loop turn must issue exactly one POST.
+  let initialPosts=0;
+  const countInitial=r=>{if(r.url().endsWith('/api/v1/briefs')&&r.method()==='POST')initialPosts++};
+  page.on('request',countInitial);
+  const initialResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/briefs')&&r.request().method()==='POST');
+  await page.getByRole('form',{name:'Source material review'}).evaluate(form=>{form.requestSubmit();form.requestSubmit();form.requestSubmit()});
+  assert.equal((await initialResponse).status(),200);
+  await wait(page.getByRole('button',{name:'Regenerate review',exact:true}));
+  assert.equal(initialPosts,1,'Duplicate submissions must not send extra requests');
+  page.off('request',countInitial);
   await wait(page.getByLabel('Requirement 1',{exact:true}));
   assert.equal(await page.getByLabel('Requirement 1',{exact:true}).inputValue(),'The app must include a contact form.');
   await page.getByRole('button',{name:'Original request',exact:true}).first().click();

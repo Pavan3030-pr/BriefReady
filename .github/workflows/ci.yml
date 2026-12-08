@@ -113,3 +113,21 @@ jobs:
           path: performance-results.json
           if-no-files-found: ignore
           retention-days: 7
+      - name: Verify sustained reliability in isolated container
+        run: |
+          set -eu
+          docker run -d --name briefready-reliability --memory=512m --memory-swap=512m --cpus=1 -e BRIEFREADY_REQUEST_LIMIT=200 -e BRIEFREADY_AI_REVIEWS_PER_MINUTE=0 -p 127.0.0.1:8080:8080 briefready:ci
+          trap 'docker logs briefready-reliability; docker rm -f briefready-reliability >/dev/null' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          python3 scripts/verify_reliability.py --output reliability-results.json
+      - name: Upload measured reliability report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: briefready-reliability
+          path: reliability-results.json
+          if-no-files-found: ignore
+          retention-days: 7

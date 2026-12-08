@@ -111,6 +111,7 @@ function Workspace(){
  const current=!!draft&&draft.originalRequest===request&&draft.clarification===clarification;
  useEffect(()=>{const clear=()=>setPrintContent(null);window.addEventListener('afterprint',clear);return()=>window.removeEventListener('afterprint',clear)},[]);
  const c=counts(draft);
+ const requestInFlight=useRef(false);
  const inspector=useRef<HTMLDivElement>(null);
  const evidenceTrigger=useRef<HTMLButtonElement|null>(null);
  useEffect(()=>{if(selected){inspector.current?.scrollIntoView({block:'nearest'});inspector.current?.focus({preventScroll:true});}},[selected]);
@@ -128,13 +129,13 @@ function Workspace(){
  };
  function loadExample(){if((request||draft)&&!window.confirm('Replace the current request and draft with the example?'))return;setRequest(EXAMPLE);setClarification('');setDraft(null);setSelected(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setDirty(false);setError('');setNotice('Example loaded. Select Generate review to analyze it.');}
  function reset(){if((request||draft)&&!window.confirm('Clear this session and start a new brief?'))return;setRequest('');setClarification('');setAllowAi(false);setDraft(null);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setChecked([]);setSelected(null);setDirty(false);setError('');setNotice('');setActive('confirmed');}
- async function review(e?:FormEvent,choices=conflictChoices,criteria=criterionLinks){e?.preventDefault();if(!request.trim()||busy)return;if((dirty||checked.length>0)&&!window.confirm('Regenerating replaces draft edits and checklist selections. Continue?'))return;
-  setBusy(true);setError('');setNotice('');
+ async function review(e?:FormEvent,choices=conflictChoices,criteria=criterionLinks){e?.preventDefault();if(!request.trim()||busy||requestInFlight.current)return;if((dirty||checked.length>0)&&!window.confirm('Regenerating replaces draft edits and checklist selections. Continue?'))return;
+  requestInFlight.current=true;setBusy(true);setError('');setNotice('');
   try{const next=await generateBrief(request,clarification,allowAi,links,choices,criteria);setDraft(next);setFocusResults(true);setDirty(false);setSelected(null);setChecked([]);setNotice(next.generationNote);setActive(next.confirmedRequirements.length?'confirmed':next.ambiguities.length?'ambiguities':'decisions');
    setLinks(next.resolvedAmbiguities.map(r=>({requestStart:r.original.start,clarificationStart:r.answer.start})));
    setConflictChoices(next.resolvedConflicts.map(r=>({keptStart:r.kept.start,supersededStart:r.superseded.start,clarificationStart:r.answer.start})));
    setCriterionLinks(next.acceptanceChecks.flatMap(x=>x.linkedCriterion?[{deliverableSource:x.deliverable.source,deliverableStart:x.deliverable.start,criterionSource:x.linkedCriterion.source,criterionStart:x.linkedCriterion.start}]:[]));
-  }catch(err){setError(err instanceof Error?err.message:'Unable to generate draft.');}finally{setBusy(false);}
+  }catch(err){setError(err instanceof Error?err.message:'Unable to generate draft.');}finally{requestInFlight.current=false;setBusy(false);}
  }
  function editEvidence(key:EvidenceKey,index:number,value:string){setDraft(d=>d?{...d,[key]:d[key].map((item,i)=>i===index?{...item,text:value}:item)}:d);setDirty(true)}
  function editText(key:TextKey,index:number,value:string){setDraft(d=>d?{...d,[key]:d[key].map((item,i)=>i===index?value:item)}:d);setDirty(true)}
