@@ -11,6 +11,24 @@ final class ExactConstraintConflicts {
     private static final Pattern DATE=Pattern.compile("(?i)^(?:deadline|due date|delivery date)\\s*(?:is|:|=)\\s*(\\d{4}-\\d{2}-\\d{2})[.!]?$");
     private static final Pattern OWNER=Pattern.compile("(?i)^(?:final approver|approver|sign-off by)\\s*(?:is|:|=)\\s*([a-z][a-z .'-]{2,80})[.!]?$");
     private static final Pattern MONEY=Pattern.compile("(?i)^(?:budget|approved cost)\\s*(?:is|:|=|of)\\s*(?:(₹|\\$|€|£|INR|USD|EUR|GBP)\\s*([0-9]{1,12}(?:,[0-9]{3})*(?:\\.[0-9]{1,2})?)|([0-9]{1,12}(?:,[0-9]{3})*(?:\\.[0-9]{1,2})?)\\s*(INR|USD|EUR|GBP|rupees))[.!]?$");
+    private static final Pattern RANGE=Pattern.compile("(?i)^(.+?)\\s+(?:must|shall)\\s+(?:have|include|contain|consist of)\\s+(at least|at most|exactly)\\s+(\\d{1,6})\\s+(pages?|screens?|modules?|reports?|sections?)[.!]?$");
+    private record Interval(int id,String key,int low,int high){}
+    private static Interval interval(SourceEvidence.Segment s){
+        var r=RANGE.matcher(s.quote());
+        if(r.matches()){
+            int n=Integer.parseInt(r.group(3));
+            String op=r.group(2).toLowerCase(Locale.ROOT);
+            return new Interval(s.id(),key(r.group(1),r.group(4)),op.equals("at most")?0:n,op.equals("at least")?Integer.MAX_VALUE:n);
+        }
+        var c=COUNT.matcher(s.quote());
+        if(!c.matches())return null;
+        String v=c.group(2).toLowerCase(Locale.ROOT);
+        int n=Integer.parseInt(WORDS.getOrDefault(v,v));
+        return new Interval(s.id(),key(c.group(1),c.group(3)),n,n);
+    }
+    private static String key(String subject,String unit){
+        return subject.toLowerCase(Locale.ROOT).replaceAll("\\s+"," ").strip().replaceFirst("^(?:the|our) ","")+":"+unit.toLowerCase(Locale.ROOT).replaceFirst("s$","");
+    }
     private record Constraint(String key,String value){}
     private record Seen(int id,String value){}
     static List<AiReviewClient.Pair> find(List<SourceEvidence.Segment> segments){
@@ -29,6 +47,13 @@ final class ExactConstraintConflicts {
             for(var item:group){
                 var other=item.value().equals(first.value())?different.get():first;
                 pairs.add(new AiReviewClient.Pair(Math.min(item.id(),other.id()),Math.max(item.id(),other.id())));
+            }
+        }
+        // One incompatible witness per excerpt keeps the response bounded.
+        var intervals=segments.stream().map(ExactConstraintConflicts::interval).filter(Objects::nonNull).toList();
+        for(var a:intervals)for(var b:intervals){
+            if(a.key().equals(b.key())&&(a.high()<b.low()||b.high()<a.low())){
+                pairs.add(new AiReviewClient.Pair(Math.min(a.id(),b.id()),Math.max(a.id(),b.id())));break;
             }
         }
         return List.copyOf(pairs);
