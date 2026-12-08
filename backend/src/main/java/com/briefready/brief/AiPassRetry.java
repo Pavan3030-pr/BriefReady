@@ -40,7 +40,7 @@ final class AiPassRetry {
                 return attempt.run(Duration.ofNanos(Math.min(remaining,limit.toNanos())));
             }catch(RetryableResponse|JsonProcessingException|IllegalArgumentException|ExecutionException|TimeoutException ex){
                 LOG.info("AI pass {} rejected: {}",pass,ex.getClass().getSimpleName());
-                if(retryUsed||totalNanos-(nanoTime.getAsLong()-started)<Duration.ofSeconds(2).toNanos()||!reserveRetry())return Optional.empty();
+                if(retryUsed||totalNanos-(nanoTime.getAsLong()-started)<Duration.ofSeconds(2).toNanos()||!reserveRetry.getAsBoolean())return Optional.empty();
                 retryUsed=true;
                 LOG.info("AI pass {}: one bounded retry reserved",pass);
             }
