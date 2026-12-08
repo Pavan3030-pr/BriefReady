@@ -54,6 +54,9 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     await wait(page.getByRole('navigation',{name:'Review sections'}));
     await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Review results summary');
     assert.equal(await page.getByLabel('Requirement 1',{exact:true}).inputValue(),'The app must include a contact form.');
+    // The review must have settled before auditing the generated state.
+    await wait(page.getByRole('button',{name:'Regenerate review',exact:true}));
+    await page.waitForFunction(()=>{const el=document.querySelector('.source-panel .text-link[type="button"]');return el instanceof HTMLButtonElement&&!el.disabled&&getComputedStyle(el).opacity==='1'});
     await audit(page,name,'generated requirements');
     const trigger=page.getByRole('button',{name:'Original request',exact:true}).first();
     await trigger.focus();await page.keyboard.press('Enter');
