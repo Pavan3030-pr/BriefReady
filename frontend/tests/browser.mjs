@@ -135,7 +135,7 @@ try{
   await generate('Apply linked answers');
   await wait(page.getByText(/Clarification remains open for/));
   await tab('Ambiguities').click();
-  await wait(page.getByText('Make it modern.',{exact:true}));
+  await wait(page.getByRole('region',{name:'Review results'}).getByText('Make it modern.',{exact:true}));
   await page.getByRole('link',{name:'Home',exact:true}).click();
   await wait(page.getByRole('heading',{name:'Review client requests.'}));
   await page.getByRole('link',{name:'Open workspace',exact:true}).click();
