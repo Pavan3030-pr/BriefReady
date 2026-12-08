@@ -51,6 +51,8 @@ def evaluate(base, cases, ai=False):
         evidence += [item for c in draft["resolvedAmbiguities"] for item in (c["original"],c["answer"])]
         evidence += [item for d in draft["decisionLedger"] for item in d["evidence"]]
         evidence += [c["deliverable"] for c in draft["acceptanceChecks"]]
+        evidence += [c["linkedCriterion"] for c in draft["acceptanceChecks"] if c.get("linkedCriterion")]
+        evidence += [item for c in draft.get("resolvedConflicts",[]) for item in (c["kept"],c["superseded"],c["answer"])]
         for item in evidence:
             original = payload["request"] if item["source"]=="REQUEST" else payload["clarification"]
             try:

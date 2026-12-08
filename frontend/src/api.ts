@@ -1,11 +1,13 @@
 export type EvidenceItem={text:string;quote:string;source:'REQUEST'|'CLARIFICATION';start:number;end:number};
 export type Resolution={requestStart:number;clarificationStart:number};
+export type ConflictChoice={keptStart:number;supersededStart:number;clarificationStart:number};
+export type CriterionLink={deliverableSource:EvidenceItem['source'];deliverableStart:number;criterionSource:EvidenceItem['source'];criterionStart:number};
 export type DecisionItem={id:string;title:string;status:'OPEN'|'CONFLICT'|'RECORDED';priority:'CRITICAL'|'HIGH';impact:string;question:string;evidence:EvidenceItem[]};
-export type AcceptanceItem={deliverable:EvidenceItem;status:string;suggestedCheck:string;applicability:string};
-export type BriefDraft={originalRequest:string;clarification:string;confirmedRequirements:EvidenceItem[];ambiguities:EvidenceItem[];missingDecisions:string[];deliverables:string[];deliverableEvidence:EvidenceItem[];clientQuestions:string[];conflicts:{question:string;first:EvidenceItem;second:EvidenceItem}[];decisionGate:{status:string;unresolved:number;explanation:string};generationNote:string;resolvedAmbiguities:{original:EvidenceItem;answer:EvidenceItem}[];decisionLedger:DecisionItem[];acceptanceChecks:AcceptanceItem[];mode:'RULE_BASED_DRAFT'|'AI_ASSISTED'};
-export async function generateBrief(request:string,clarification='',allowExternalAi=false,resolutions:Resolution[]=[]):Promise<BriefDraft>{
+export type AcceptanceItem={deliverable:EvidenceItem;status:string;suggestedCheck:string;applicability:string;linkedCriterion:EvidenceItem|null};
+export type BriefDraft={originalRequest:string;clarification:string;confirmedRequirements:EvidenceItem[];ambiguities:EvidenceItem[];missingDecisions:string[];deliverables:string[];deliverableEvidence:EvidenceItem[];clientQuestions:string[];conflicts:{question:string;first:EvidenceItem;second:EvidenceItem}[];decisionGate:{status:string;unresolved:number;explanation:string};generationNote:string;resolvedAmbiguities:{original:EvidenceItem;answer:EvidenceItem}[];decisionLedger:DecisionItem[];acceptanceChecks:AcceptanceItem[];resolvedConflicts:{kept:EvidenceItem;superseded:EvidenceItem;answer:EvidenceItem}[];resolutionIssues:string[];mode:'RULE_BASED_DRAFT'|'AI_ASSISTED'};
+export async function generateBrief(request:string,clarification='',allowExternalAi=false,resolutions:Resolution[]=[],conflictChoices:ConflictChoice[]=[],criterionLinks:CriterionLink[]=[]):Promise<BriefDraft>{
   let response:Response;
-  try{response=await fetch('/api/v1/briefs',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({request,clarification,allowExternalAi,resolutions}),signal:AbortSignal.timeout(25000)});}catch(error){
+  try{response=await fetch('/api/v1/briefs',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({request,clarification,allowExternalAi,resolutions,conflictChoices,criterionLinks}),signal:AbortSignal.timeout(25000)});}catch(error){
     if(error instanceof DOMException&&(error.name==='TimeoutError'||error.name==='AbortError'))throw new Error('The review timed out. Please retry; your source text is still in the workspace.');
     throw new Error('Unable to connect to BriefReady. Check your connection and retry.');
   }

@@ -55,11 +55,24 @@ final class DecisionLedger {
     static boolean validDecision(String quote){
         return DEFINITIONS.stream().anyMatch(d->matches(d,quote));
     }
-    static List<BriefDraft.AcceptanceItem> acceptance(List<BriefDraft.EvidenceItem> deliverables,List<BriefDraft.EvidenceItem> confirmed){
+    static List<BriefDraft.AcceptanceItem> acceptance(List<BriefDraft.EvidenceItem> deliverables,List<BriefDraft.EvidenceItem> confirmed,List<BriefRequest.CriterionLink> links,List<String> issues){
         var explicit=confirmed.stream().filter(i->matches(DEFINITIONS.get(2),i.quote())).toList();
-        // A global criterion is deliberately not attached to an individual feature without client evidence.
-        return deliverables.stream().map(d->new BriefDraft.AcceptanceItem(d,"REVIEW_REQUIRED",
-            "Verify the requested output against the exact source and obtain a client-approved measurable acceptance criterion.",
-            explicit.isEmpty()?"No explicit project-wide criterion identified.":"Project-wide criteria exist; applicability to this output requires client review.")).toList();
+        var selected=new LinkedHashMap<BriefDraft.EvidenceItem,BriefDraft.EvidenceItem>();
+        if(links!=null)for(var link:links){
+            var output=deliverables.stream().filter(i->i.source().equals(link.deliverableSource())&&i.start()==link.deliverableStart()).findFirst();
+            var criterion=explicit.stream().filter(i->i.source().equals(link.criterionSource())&&i.start()==link.criterionStart()).findFirst();
+            if(output.isEmpty()||criterion.isEmpty()||selected.containsKey(output.get())){
+                issues.add("An acceptance link could not be validated. Select a confirmed deliverable and an explicit source acceptance criterion.");
+            }else selected.put(output.get(),criterion.get());
+        }
+        return deliverables.stream().map(d->{
+            var linked=selected.get(d);
+            return linked==null?new BriefDraft.AcceptanceItem(d,"REVIEW_REQUIRED",
+                "Verify the requested output against the exact source and obtain a client-approved measurable acceptance criterion.",
+                explicit.isEmpty()?"No explicit project-wide criterion identified.":"Project-wide criteria exist; applicability to this output requires client review.",null)
+                :new BriefDraft.AcceptanceItem(d,"CLIENT_CRITERION_LINKED",
+                "Review the client-stated acceptance condition and verify it during delivery.",
+                "Human-linked source evidence; applicability and successful completion have not been verified.",linked);
+        }).toList();
     }
 }

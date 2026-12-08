@@ -41,7 +41,10 @@ public class RuleBasedBriefService {
             for(int id:opposite)pairs.add(new AiReviewClient.Pair(Math.min(id,entry.getValue().getFirst()),Math.max(id,entry.getValue().getFirst())));
         }
         pairs.addAll(ExactConstraintConflicts.find(segments));
+        var deterministic=Set.copyOf(pairs);
         review.ifPresent(r->pairs.addAll(r.conflicts()));
+        var resolution=ConflictResolution.apply(segments,deterministic,pairs,input.conflictChoices(),x->clearCandidate(x,review));
+        pairs.removeIf(p->resolution.retired().contains(p.first())||resolution.retired().contains(p.second()));
         var blocked=new HashSet<Integer>();
         var conflicts=new ArrayList<BriefDraft.Conflict>();
         var questions=new LinkedHashSet<String>();
@@ -56,10 +59,10 @@ public class RuleBasedBriefService {
         var unclear=new ArrayList<BriefDraft.EvidenceItem>();
         var deliverables=new LinkedHashMap<String,BriefDraft.EvidenceItem>();
         for(var s:segments){
+            if(resolution.retired().contains(s.id()))continue;
             String q=s.quote();
-            boolean ambiguous=VAGUE.matcher(q).find()||UNCERTAIN.matcher(q).find()||META.matcher(q).find()||CONTEXT.matcher(q).find()||q.contains("?");
             var label=review.map(r->r.labels().get(s.id())).orElse(null);
-            boolean clear=!ambiguous&&!blocked.contains(s.id())&&(DECISION_LINE.matcher(q).matches()?DecisionLedger.validDecision(q):(label!=null?label.clear():EXPLICIT.matcher(q).find()||IMPERATIVE.matcher(q).find()));
+            boolean clear=!blocked.contains(s.id())&&clearCandidate(s,review);
             if(clear){
                 confirmed.add(s.evidence(q));
                 boolean output=!DECISION_LINE.matcher(q).matches()&&(label!=null?label.deliverable():OUTPUT.matcher(q).find()||DIRECT_OUTPUT.matcher(q).find());
@@ -91,12 +94,15 @@ public class RuleBasedBriefService {
                 resolved.add(new BriefDraft.ResolvedAmbiguity(item,answer));
             }
         }
-        var ledger=DecisionLedger.build(confirmed,unclear,conflicts,segments);
+        var issues=new ArrayList<String>(resolution.issues());
+        var checks=DecisionLedger.acceptance(List.copyOf(deliverables.values()),confirmed,input.criterionLinks(),issues);
+        var ledger=DecisionLedger.build(confirmed,unclear,conflicts,segments.stream().filter(x->!resolution.retired().contains(x.id())).toList());
         var missing=new ArrayList<String>();
         for(var entry:ledger)if(!entry.status().equals("RECORDED")){
             missing.add(entry.title());questions.add(entry.question());
         }
-        int unresolved=unclear.size()+missing.size()+conflicts.size();
+        int unresolved=unclear.size()+missing.size()+conflicts.size()+issues.size();
+        questions.addAll(issues);
         var gate=new BriefDraft.DecisionGate(unresolved==0&&!confirmed.isEmpty()?"HUMAN_REVIEW":"NEEDS_CLARIFICATION",unresolved,
             "This is a draft, not authorization to start work. A person must verify all requirements, evidence and decisions.");
         String note=review.isPresent()?"AI extraction and independent semantic recheck with server-owned source evidence. Review all suggestions."
@@ -104,6 +110,13 @@ public class RuleBasedBriefService {
             :"Local rule-based draft; no external AI request was sent.";
         return new BriefDraft(original,List.copyOf(confirmed),List.copyOf(unclear),List.copyOf(missing),
             List.copyOf(deliverables.keySet()),List.copyOf(questions),review.isPresent()?"AI_ASSISTED":"RULE_BASED_DRAFT",
-            clarification,List.copyOf(conflicts),gate,note,List.copyOf(deliverables.values()),List.copyOf(resolved),ledger,DecisionLedger.acceptance(List.copyOf(deliverables.values()),confirmed));
+            clarification,List.copyOf(conflicts),gate,note,List.copyOf(deliverables.values()),List.copyOf(resolved),ledger,checks,resolution.resolved(),List.copyOf(issues));
+    }
+    private static boolean clearCandidate(SourceEvidence.Segment s,Optional<AiReviewClient.Review> review){
+        String q=s.quote();
+        if(VAGUE.matcher(q).find()||UNCERTAIN.matcher(q).find()||META.matcher(q).find()||CONTEXT.matcher(q).find()||q.contains("?"))return false;
+        var label=review.map(r->r.labels().get(s.id())).orElse(null);
+        return DECISION_LINE.matcher(q).matches()?DecisionLedger.validDecision(q):
+            label!=null?label.clear():EXPLICIT.matcher(q).find()||IMPERATIVE.matcher(q).find();
     }
 }
