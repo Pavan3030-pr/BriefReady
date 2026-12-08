@@ -21,6 +21,27 @@ final class DecisionLedger {
     );
     private static final Pattern NON_COMMITMENT=Pattern.compile("(?i)\\b(?:not|never|none|unknown|tbd|pending|undecided|unconfirmed|maybe|tentative|proposed|estimate|to be decided|to be confirmed|not sure|nobody)\\b|\\?");
     private static final Pattern DEPENDENCY=Pattern.compile("(?i)\\b(?:depends on|dependent on|blocked by|prerequisite|requires .{1,100} before|cannot .{1,100} until)\\b");
+    private static final Pattern VALID_BUDGET=Pattern.compile("(?i)^(?:budget|approved cost)\\s*(?:is|:|=|of)?\\s*(?:(?:₹|\\$|€|£|INR|USD|EUR|GBP)\\s*(?:\\d{1,12}|\\d{1,3}(?:,\\d{3}){1,3})(?:\\.\\d{1,2})?|(?:\\d{1,12}|\\d{1,3}(?:,\\d{3}){1,3})(?:\\.\\d{1,2})?\\s*(?:INR|USD|EUR|GBP|rupees))[.!]?$");
+    private static final Pattern UNASSIGNED=Pattern.compile("(?i)\\b(?:someone|anyone|anybody|everyone|whoever|unnamed|unassigned|a person|the team)\\b");
+    private static final Pattern SUBJECTIVE_CRITERION=Pattern.compile("(?i)\\b(?:looks good|good enough|as expected|client is happy|works well|everything is fine|nice to use|acceptable quality)\\b");
+    private static String proposedCheck(String source){
+        String q=source.toLowerCase(Locale.ROOT);
+        if(q.matches("(?s).*\\b(?:login|authentication|sign-in)\\b.*"))
+            return "Proposed test: exercise valid and invalid credentials; verify valid access and rejection of invalid access. Confirm roles and expected outcomes with the client.";
+        if(q.contains("contact form")||q.contains("registration form"))
+            return "Proposed test: submit one valid form and one invalid form; verify the agreed success response and validation behavior.";
+        if(q.matches("(?s).*\\b(?:export|download|reports?|reporting)\\b.*"))
+            return "Proposed test: compare one representative output against its source data and verify the agreed format, fields and totals.";
+        if(q.matches("(?s).*\\b(?:search|filter|filters)\\b.*"))
+            return "Proposed test: run an agreed matching query and a no-result query; compare returned records against the expected result set.";
+        if(q.matches("(?s).*\\b(?:payment|payments|checkout)\\b.*"))
+            return "Proposed test: use test-mode successful and declined transactions; verify agreed order status and prevent duplicate processing.";
+        if(q.matches("(?s).*\\b(?:notification|notifications|email)\\b.*"))
+            return "Proposed test: trigger the agreed event once and verify delivery to the intended recipient without duplicate messages.";
+        if(q.matches("(?s).*\\b(?:dashboard|analytics)\\b.*"))
+            return "Proposed test: use a fixed sample dataset and compare each agreed displayed metric with independently calculated values.";
+        return "Proposed test: demonstrate the exact requested output against a client-approved example and record the expected and observed result.";
+    }
     static List<BriefDraft.DecisionItem> build(List<BriefDraft.EvidenceItem> confirmed,List<BriefDraft.EvidenceItem> unclear,List<BriefDraft.Conflict> conflicts,List<SourceEvidence.Segment> segments){
         var items=new ArrayList<BriefDraft.DecisionItem>();
         for(var d:DEFINITIONS){
@@ -39,7 +60,7 @@ final class DecisionLedger {
         }
         for(var s:segments)if(DEPENDENCY.matcher(s.quote()).find()){
             items.add(new BriefDraft.DecisionItem("dependency-"+s.source()+"-"+s.start(),"Delivery dependency","OPEN","HIGH",
-                "A prerequisite may block sequencing or delivery.","Who owns this dependency, and when will it be satisfied?",List.of(s.evidence(s.quote()))));
+                "A prerequisite may block sequencing or delivery.","Who owns this dependency, when will it be satisfied, and what evidence will establish completion?",List.of(s.evidence(s.quote()))));
         }
         return List.copyOf(items);
     }
@@ -47,9 +68,26 @@ final class DecisionLedger {
         if(NON_COMMITMENT.matcher(quote).find())return false;
         var m=d.value().matcher(quote);
         if(!m.find())return false;
-        if(d.key().equals("schedule")&&m.group(1).matches("\\d{4}-\\d{2}-\\d{2}")){
-            try{LocalDate.parse(m.group(1));}catch(java.time.DateTimeException ex){return false;}
+        if(d.key().equals("schedule")){
+            String date=m.group(1);
+            try{
+                if(date.matches("\\d{4}-\\d{2}-\\d{2}"))LocalDate.parse(date);
+                else {
+                    var fmt=new java.time.format.DateTimeFormatterBuilder().parseCaseInsensitive()
+                        .appendPattern("d MMM uuuu").toFormatter(Locale.ENGLISH)
+                        .withResolverStyle(java.time.format.ResolverStyle.STRICT);
+                    try{LocalDate.parse(date,fmt);}catch(java.time.DateTimeException ex){
+                        var full=new java.time.format.DateTimeFormatterBuilder().parseCaseInsensitive()
+                            .appendPattern("d MMMM uuuu").toFormatter(Locale.ENGLISH)
+                            .withResolverStyle(java.time.format.ResolverStyle.STRICT);
+                        LocalDate.parse(date,full);
+                    }
+                }
+            }catch(java.time.DateTimeException ex){return false;}
         }
+        if(d.key().equals("budget")&&!VALID_BUDGET.matcher(quote.strip()).matches())return false;
+        if(d.key().equals("approver")&&UNASSIGNED.matcher(quote).find())return false;
+        if(d.key().equals("acceptance")&&SUBJECTIVE_CRITERION.matcher(quote).find())return false;
         return true;
     }
     static boolean validDecision(String quote){
@@ -68,7 +106,7 @@ final class DecisionLedger {
         return deliverables.stream().map(d->{
             var linked=selected.get(d);
             return linked==null?new BriefDraft.AcceptanceItem(d,"REVIEW_REQUIRED",
-                "Verify the requested output against the exact source and obtain a client-approved measurable acceptance criterion.",
+                proposedCheck(d.quote()),
                 explicit.isEmpty()?"No explicit project-wide criterion identified.":"Project-wide criteria exist; applicability to this output requires client review.",null)
                 :new BriefDraft.AcceptanceItem(d,"CLIENT_CRITERION_LINKED",
                 "Review the client-stated acceptance condition and verify it during delivery.",
