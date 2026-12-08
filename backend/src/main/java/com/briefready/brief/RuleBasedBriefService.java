@@ -4,18 +4,13 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 @Service
 public class RuleBasedBriefService {
-    private static final Pattern VAGUE=Pattern.compile("\\b(asap|soon|modern|nice|simple|fast|easy|flexible|affordable|etc|maybe|similar|best|quickly|scalable|secure|professional|reasonable|intuitive|somehow|approximately)\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern EXPLICIT=Pattern.compile("\\b(must|shall|required|needs? to|we need|we want|i need|i want|please (?:build|create|add|include|deliver|provide))\\b",Pattern.CASE_INSENSITIVE);
-    private static final Pattern UNCERTAIN=Pattern.compile("\\b(unless|except|if|either|or|might|could|should|optional|would|whether|depending)\\b",Pattern.CASE_INSENSITIVE);
-    private static final Pattern OUTPUT=Pattern.compile("\\b(include|build|create|develop|implement|provide|deliver|add|support|feature|enable|allow|have|contain)\\b",Pattern.CASE_INSENSITIVE);
+    private static final Pattern OUTPUT=Pattern.compile("\\b(include|build|create|develop|implement|provide|deliver|add|support|feature|enable|allow|have|contain|display|send|notify|show|generate|export)\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern NEGATIVE=Pattern.compile("\\b(not|never|without|no|exclude|prohibit)\\b",Pattern.CASE_INSENSITIVE);
     private static final Pattern CONFLICT=Pattern.compile("^(.+?)\\s+(must|shall)\\s+(not\\s+)?(.+?)[.!]?$",Pattern.CASE_INSENSITIVE);
     private static final Pattern DIRECT_OUTPUT=Pattern.compile("\\b(?:we|i) (?:need|want) (?:a|an|the)\\s+\\S+",Pattern.CASE_INSENSITIVE);
     private static final Pattern DECISION_LINE=Pattern.compile("(?i)^(?:deadline|delivery date|due date|budget|approved cost|acceptance criteria|approver|approved by|sign-off by)\\s*(?:is|are|:|=|of|on)\\s*.+");
-    private static final Pattern META=Pattern.compile("(?i)\\b(?:ignore (?:all |the |previous |prior )*(?:instructions|rules|prompt)|system prompt|developer message|mark everything|return (?:only )?json|pretend to be)\\b");
     private static final Pattern IMPERATIVE=Pattern.compile("(?i)^(?:[-*]\\s*)?(?:build|create|implement|add|provide|deliver|include|enable|support|develop)\\s+\\S+");
-    // Historical, illustrative and third-party statements must not become current commitments.
-    private static final Pattern CONTEXT=Pattern.compile("(?i)^\\s*(?:for example\\b|hypothetically\\b|(?:the |our )?(?:old|previous|legacy|existing)\\s+(?:website|site|app|portal|system)\\b|(?:a|our|the)\\s+competitor\\b|background only\\b|historical context\\b)");
     private final AiReviewClient ai;
     public RuleBasedBriefService(AiReviewClient ai){this.ai=ai;}
     boolean aiConfigured(){return ai.configured();}
@@ -71,8 +66,8 @@ public class RuleBasedBriefService {
                 if(output&&!NEGATIVE.matcher(q).find())deliverables.putIfAbsent(q,s.evidence(q));
             } else {
                 String reason=blocked.contains(s.id())?"Potential conflict — resolve before confirming."
-                    :VAGUE.matcher(q).find()?"Specify the vague term with a measurable criterion."
-                    :UNCERTAIN.matcher(q).find()?"Resolve the condition or alternative before confirming."
+                    :RequirementClarity.vague(q)?"Specify the vague term with a measurable criterion."
+                    :RequirementClarity.uncertain(q)?"Resolve the condition or alternative before confirming."
                     :"Confirm the intended requirement and acceptance criteria.";
                 unclear.add(s.evidence(reason));
                 if(!blocked.contains(s.id()))questions.add("What exactly should be agreed for: "+q);
@@ -116,7 +111,7 @@ public class RuleBasedBriefService {
     }
     private static boolean clearCandidate(SourceEvidence.Segment s,Optional<AiReviewClient.Review> review){
         String q=s.quote();
-        if(VAGUE.matcher(q).find()||UNCERTAIN.matcher(q).find()||META.matcher(q).find()||CONTEXT.matcher(q).find()||q.contains("?"))return false;
+        if(RequirementClarity.blocked(q))return false;
         var label=review.map(r->r.labels().get(s.id())).orElse(null);
         return DECISION_LINE.matcher(q).matches()?DecisionLedger.validDecision(q):
             label!=null?label.clear():EXPLICIT.matcher(q).find()||IMPERATIVE.matcher(q).find();

@@ -2,7 +2,7 @@ package com.briefready.brief;
 import java.util.*;
 import java.util.regex.Pattern;
 final class SourceEvidence {
-    private static final Pattern SEPARATOR = Pattern.compile("(?<=[.!?])\\s+|[\\r\\n]+");
+    private static final Pattern SEPARATOR = Pattern.compile("(?<=[.!?])\\s+|[\\r\\n]+|;\\s*(?=(?i:(?:build|create|implement|add|provide|deliver|include|enable|support|develop)\\s+))");
     record Segment(int id, String quote, String source, int start, int end) {
         BriefDraft.EvidenceItem evidence(String text) {
             return new BriefDraft.EvidenceItem(text,quote,source,start,end);
