@@ -7,10 +7,10 @@ public record BriefRequest(@NotBlank @Size(max=12000) String request,
     @Size(max=80) List<@NotNull @Valid Resolution> resolutions,
     @Size(max=80) List<@NotNull @Valid ConflictChoice> conflictChoices,
     @Size(max=80) List<@NotNull @Valid CriterionLink> criterionLinks) {
-    public record Resolution(@Min(0) int requestStart, @Min(0) int clarificationStart) {}
-    public record ConflictChoice(@Min(0) int keptStart,@Min(0) int supersededStart,@Min(0) int clarificationStart) {}
-    public record CriterionLink(@NotNull @Pattern(regexp="REQUEST|CLARIFICATION") String deliverableSource,@Min(0) int deliverableStart,
-        @NotNull @Pattern(regexp="REQUEST|CLARIFICATION") String criterionSource,@Min(0) int criterionStart) {}
+    public record Resolution(@NotNull @Min(0) Integer requestStart, @NotNull @Min(0) Integer clarificationStart) {}
+    public record ConflictChoice(@NotNull @Min(0) Integer keptStart,@NotNull @Min(0) Integer supersededStart,@NotNull @Min(0) Integer clarificationStart) {}
+    public record CriterionLink(@NotNull @Pattern(regexp="REQUEST|CLARIFICATION") String deliverableSource,@NotNull @Min(0) Integer deliverableStart,
+        @NotNull @Pattern(regexp="REQUEST|CLARIFICATION") String criterionSource,@NotNull @Min(0) Integer criterionStart) {}
     public BriefRequest(String request,String clarification,Boolean allowExternalAi) {
         this(request,clarification,allowExternalAi,null,null,null);
     }

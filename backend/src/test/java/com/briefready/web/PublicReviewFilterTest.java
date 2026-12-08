@@ -77,4 +77,50 @@ class PublicReviewFilterTest {
         assertEquals("max-age=31536000",res.getHeader("Strict-Transport-Security"));
         assertEquals("same-origin",res.getHeader("Cross-Origin-Resource-Policy"));
     }
+
+    @Test void noncanonicalPostPathsAreRejectedBeforeRouting() throws Exception{
+        for(String path:new String[]{"/api/v1/briefs;version=1","/api/v1//briefs","/api/v1/%62riefs","/api/v1/briefs/","/unrelated"}){
+            var req=new MockHttpServletRequest("POST",path);
+            req.setContentType("application/json");req.setContent("{}".getBytes(StandardCharsets.UTF_8));
+            var res=new MockHttpServletResponse();
+            new PublicReviewFilter(60,false).doFilter(req,res,(a,b)->fail("noncanonical POST must not reach routing"));
+            assertEquals(404,res.getStatus());assertEquals("no-store",res.getHeader("Cache-Control"));
+        }
+    }
+    @Test void encodedAndNonUtf8RequestsAreRejected() throws Exception{
+        var encoded=request("{}");encoded.addHeader("Content-Encoding","gzip");
+        var res=new MockHttpServletResponse();
+        new PublicReviewFilter(60,false).doFilter(encoded,res,(a,b)->fail("encoded body must be rejected"));
+        assertEquals(415,res.getStatus());
+        var nonUtf8=request("{}");nonUtf8.setCharacterEncoding("UTF-16");
+        res=new MockHttpServletResponse();
+        new PublicReviewFilter(60,false).doFilter(nonUtf8,res,(a,b)->fail("wrong encoding"));
+        assertEquals(415,res.getStatus());
+        var invalid=request("{}");invalid.setContent(new byte[]{(byte)0xc3,0x28});
+        res=new MockHttpServletResponse();
+        new PublicReviewFilter(60,false).doFilter(invalid,res,(a,b)->fail("malformed UTF-8"));
+        assertEquals(400,res.getStatus());
+        var nul=request("{}");nul.setContent(new byte[]{0,123,0,125});
+        res=new MockHttpServletResponse();
+        new PublicReviewFilter(60,false).doFilter(nul,res,(a,b)->fail("raw NUL"));
+        assertEquals(400,res.getStatus());
+    }
+    @Test void rollingClockBackCannotReplenishRateBudget(){
+        var now=new java.util.concurrent.atomic.AtomicLong(120000);
+        Clock clock=new Clock(){
+            public ZoneId getZone(){return ZoneOffset.UTC;}
+            public Clock withZone(ZoneId zone){return this;}
+            public Instant instant(){return Instant.ofEpochMilli(now.get());}
+        };
+        var limit=new PublicReviewFilter.WindowLimiter(1,4,clock);
+        assertTrue(limit.allow("a"));now.set(60000);assertFalse(limit.allow("a"));
+        now.set(180000);assertTrue(limit.allow("a"));
+    }
+    @Test void permitReleasedAfterDownstreamException() throws Exception{
+        var filter=new PublicReviewFilter(60,false,240,1);
+        assertThrows(jakarta.servlet.ServletException.class,()->filter.doFilter(request("{}"),new MockHttpServletResponse(),(a,b)->{throw new jakarta.servlet.ServletException("synthetic");}));
+        var res=new MockHttpServletResponse();
+        filter.doFilter(request("{}"),res,(a,b)->b.getWriter().write("ok"));
+        assertEquals("ok",res.getContentAsString());
+    }
 }

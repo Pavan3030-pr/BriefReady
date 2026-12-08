@@ -4,6 +4,9 @@ import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.CharacterCodingException;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -49,12 +52,23 @@ public class PublicReviewFilter extends OncePerRequestFilter {
             else if(path.equals("/")||path.equals("/index.html"))
                 res.setHeader("Cache-Control","no-cache");
         }
-        if(!"/api/v1/briefs".equals(req.getRequestURI())||!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
+        // The application has exactly one POST endpoint. Reject noncanonical aliases
+        // before routing, so matrix parameters, encoded paths and duplicate slashes
+        // cannot reach a normalized controller mapping without the review safeguards.
+        if(!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
+        res.setHeader("Cache-Control","no-store");
+        if(!"/api/v1/briefs".equals(path)){reject(res,404,"Unknown review endpoint.");return;}
+        String encoding=req.getHeader("Content-Encoding");
+        if(encoding!=null&&!encoding.equalsIgnoreCase("identity")){reject(res,415,"Compressed review requests are not accepted.");return;}
         String fetchSite=req.getHeader("Sec-Fetch-Site");
         if("cross-site".equalsIgnoreCase(fetchSite)||"same-site".equalsIgnoreCase(fetchSite)){reject(res,403,"Cross-site review requests are not accepted.");return;}
         String contentType=req.getContentType();
         if(contentType==null||!contentType.split(";",2)[0].trim().equalsIgnoreCase("application/json")){
             reject(res,415,"Send the request as application/json.");return;
+        }
+        String charset=req.getCharacterEncoding();
+        if(charset!=null&&!charset.equalsIgnoreCase("UTF-8")&&!charset.equalsIgnoreCase("UTF8")){
+            reject(res,415,"Send JSON encoded as UTF-8.");return;
         }
         if(req.getContentLengthLong()>MAX_BODY){reject(res,413,"Request body is too large.");return;}
         String client=req.getRemoteAddr();
@@ -73,6 +87,14 @@ public class PublicReviewFilter extends OncePerRequestFilter {
         try {
             byte[] body=req.getInputStream().readNBytes(MAX_BODY+1);
             if(body.length>MAX_BODY){reject(res,413,"Request body is too large.");return;}
+            try{
+                // Reject malformed UTF-8 and raw NUL (including UTF-16/32 JSON).
+                var decoded=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(body));
+                for(int i=0;i<decoded.length();i++)if(decoded.charAt(i)==0){
+                    reject(res,400,"Send valid UTF-8 JSON.");return;
+                }
+            }catch(CharacterCodingException invalid){reject(res,400,"Send valid UTF-8 JSON.");return;}
             chain.doFilter(new CachedBody(req,body),res);
         }finally{inFlight.release();}
     }
@@ -85,9 +107,11 @@ public class PublicReviewFilter extends OncePerRequestFilter {
         private record Window(long minute,int count){}
         private final int limit,capacity;private final Clock clock;
         private final Map<String,Window> clients=new LinkedHashMap<>();
+        private long lastMinute=Long.MIN_VALUE;
         WindowLimiter(int limit,int capacity,Clock clock){this.limit=limit;this.capacity=capacity;this.clock=clock;}
         synchronized boolean allow(String client){
-            long minute=clock.millis()/60000;
+            long minute=Math.max(lastMinute,Math.floorDiv(clock.millis(),60000));
+            lastMinute=minute;
             Window previous=clients.get(client);
             if(previous==null||previous.minute()!=minute){
                 if(clients.size()>=capacity){clients.entrySet().removeIf(e->e.getValue().minute()!=minute);}

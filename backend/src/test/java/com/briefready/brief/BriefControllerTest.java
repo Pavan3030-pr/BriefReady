@@ -56,4 +56,30 @@ class BriefControllerTest {
             .content("{\"request\":\""+ "Build a page. ".repeat(201)+"\"}"))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("TOO_MANY_EXCERPTS"));
     }
+
+    @Test void duplicateJsonMembersAreRejected() throws Exception {
+        mvc.perform(post("/api/v1/briefs").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"request\":\"Build a dashboard.\",\"allowExternalAi\":false,\"allowExternalAi\":true}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_JSON"));
+    }
+    @Test void missingOrNullResolutionOffsetsCannotDefaultToZero() throws Exception {
+        for(String resolution:new String[]{"{\"requestStart\":0}","{\"requestStart\":null,\"clarificationStart\":0}","{\"clarificationStart\":0}"}){
+            mvc.perform(post("/api/v1/briefs").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"request\":\"Make it modern.\",\"clarification\":\"The app must use a two-column layout.\",\"resolutions\":["+resolution+"]}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+    }
+    @Test void missingConflictAndCriterionOffsetsAreRejected() throws Exception {
+        mvc.perform(post("/api/v1/briefs").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"request\":\"Build a dashboard.\",\"conflictChoices\":[{\"keptStart\":0,\"supersededStart\":1}]}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mvc.perform(post("/api/v1/briefs").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"request\":\"Build a dashboard.\",\"criterionLinks\":[{\"deliverableSource\":\"REQUEST\",\"criterionSource\":\"CLARIFICATION\",\"criterionStart\":0}]}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+    @Test void fractionalOffsetsAreRejectedRatherThanTruncated() throws Exception {
+        mvc.perform(post("/api/v1/briefs").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"request\":\"Make it modern.\",\"resolutions\":[{\"requestStart\":0.7,\"clarificationStart\":0}]}"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_JSON"));
+    }
 }

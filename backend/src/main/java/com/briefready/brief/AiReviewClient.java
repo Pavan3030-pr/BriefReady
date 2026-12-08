@@ -106,9 +106,11 @@ public class AiReviewClient {
                 if(response.statusCode()>=500||response.statusCode()==408)throw new AiPassRetry.RetryableResponse();
                 return Optional.empty();
             }
-            var content=json.readTree(new String(response.body(),StandardCharsets.UTF_8)).path("choices").path(0).path("message").path("content");
+            var strictReader=json.reader().with(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+                .with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+            var content=strictReader.readTree(new String(response.body(),StandardCharsets.UTF_8)).path("choices").path(0).path("message").path("content");
             if(!content.isTextual()||content.asText().isBlank())throw new AiPassRetry.RetryableResponse();
-            return Optional.of(parse(json.readTree(content.asText()),count));
+            return Optional.of(parse(strictReader.readTree(content.asText()),count));
     }
     static Review intersect(Review proposed,Review verified){
         var labels=new LinkedHashMap<Integer,Label>();
