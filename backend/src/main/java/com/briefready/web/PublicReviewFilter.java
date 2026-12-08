@@ -23,16 +23,18 @@ public class PublicReviewFilter extends OncePerRequestFilter {
     private final WindowLimiter limiter,globalLimiter;
     private final Semaphore inFlight;
     private final boolean trustForwarded;
+    private final ReviewDiagnostics diagnostics;
     public PublicReviewFilter(int limit,boolean trustForwarded){this(limit,trustForwarded,240,16);}
+    public PublicReviewFilter(int limit,boolean trustForwarded,int globalLimit,int concurrentLimit){this(limit,trustForwarded,globalLimit,concurrentLimit,new ReviewDiagnostics());}
     @Autowired
     public PublicReviewFilter(@Value("${briefready.request-limit:60}") int limit,
                               @Value("${briefready.trust-forwarded:false}") boolean trustForwarded,
                               @Value("${briefready.global-request-limit:240}") int globalLimit,
-                              @Value("${briefready.max-inflight-reviews:16}") int concurrentLimit){
+                              @Value("${briefready.max-inflight-reviews:16}") int concurrentLimit,ReviewDiagnostics diagnostics){
         this.limiter=new WindowLimiter(Math.max(1,limit),4096,Clock.systemUTC());
         this.globalLimiter=new WindowLimiter(Math.max(1,globalLimit),1,Clock.systemUTC());
         this.inFlight=new Semaphore(Math.max(1,concurrentLimit));
-        this.trustForwarded=trustForwarded;
+        this.trustForwarded=trustForwarded;this.diagnostics=diagnostics;
     }
     @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)
         throws ServletException,IOException {
@@ -58,6 +60,16 @@ public class PublicReviewFilter extends OncePerRequestFilter {
         if(!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
         res.setHeader("Cache-Control","no-store");
         if(!"/api/v1/briefs".equals(path)){reject(res,404,"Unknown review endpoint.");return;}
+        long started=diagnostics.begin();
+        boolean failed=false;
+        try{handleReview(req,res,chain);}
+        catch(ServletException|IOException|RuntimeException|Error error){failed=true;throw error;}
+        finally{
+            Object outcome=req.getAttribute(ReviewDiagnostics.OUTCOME_ATTRIBUTE);
+            diagnostics.finish(started,failed?500:res.getStatus(),outcome instanceof ReviewDiagnostics.Mode mode?mode:null);
+        }
+    }
+    private void handleReview(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws ServletException,IOException{
         String encoding=req.getHeader("Content-Encoding");
         if(encoding!=null&&!encoding.equalsIgnoreCase("identity")){reject(res,415,"Compressed review requests are not accepted.");return;}
         String fetchSite=req.getHeader("Sec-Fetch-Site");

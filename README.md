@@ -170,3 +170,6 @@ The workspace supports explicit portable JSON source checkpoints. Save the origi
 
 ### Review comparison
 Up to eight successful generated reviews are retained in session memory for exact source-linked finding comparison. Changes are grouped as added or removed confirmed requirements, ambiguities, deliverables and conflict witnesses; the comparison includes generation mode and decision-gate state. This is not semantic equivalence, approval history or persistent storage. Reviewer edits are excluded, and replacing or resetting the project clears history.
+
+### Operations
+Render's service logs include privacy-safe `review_metrics` cumulative summaries at most once per minute on completed review traffic. Counters cover canonical POST outcomes, local/AI/fallback results, active and peak requests (including rejected requests while processing), and disjoint successful-response latency buckets. No client text, addresses, credentials or per-user labels are collected by diagnostics. Counters reset on instance restart; no public metrics endpoint, persistent monitoring store or alerting service is added. Use Render logs and the public acceptance workflow for release diagnosis. These counters are not a production SLO or continuous uptime monitor.
