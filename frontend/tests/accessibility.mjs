@@ -73,6 +73,8 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     await field.fill(source+' Build a dashboard.');
     assert.ok(await page.getByRole('button',{name:'Copy brief',exact:true}).isDisabled());
     assert.ok(await page.getByRole('button',{name:'Download',exact:true}).isDisabled());
+    assert.ok(await page.getByRole('button',{name:'Print / PDF',exact:true}).isDisabled());
+    assert.ok(await page.getByLabel('Export format',{exact:true}).isDisabled());
     for(const width of [768,320]){
       await page.setViewportSize({width,height:900});
       await assertReflow(page,name+' workspace overflow at '+width);
