@@ -59,3 +59,6 @@ Frontend dependency resolutions are committed in `frontend/package-lock.json`; C
 
 ### Public endpoint protection
 Default instance-wide review limit: 240 requests/minute and at most 16 simultaneous request handlers, alongside the existing remote-address limit. Browser cross-site and same-site cross-origin POSTs are rejected; direct clients without Fetch Metadata remain supported. External AI reserves a shared budget of 6 two-pass reviews/minute and 120 reviews/day; overflow uses the existing rule-based fallback rather than attempting more provider calls. Both limits are configurable through the documented environment variables. Counters are instance-local and reset on restart, not a distributed or durable provider quota guarantee. Forwarded-header trust remains disabled unless the ingress contract has been independently validated. HSTS and same-origin resource policy supplement the existing CSP and no-store responses.
+
+### Security remediation
+The dependency audit prompted migration to the supported Spring Boot 4.1.3 release and Vite 7.3.8. Jackson 2 compatibility is retained for existing API contracts while patching to 2.22.3. CI and container scanning must pass before deployment. No known vulnerability is silently ignored.

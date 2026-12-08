@@ -30,7 +30,8 @@ jobs:
         run: docker save briefready:security -o /tmp/briefready-image.tar
       - name: Scan repository for exposed credentials
         run: |
-          docker run --rm -v "$PWD:/scan:ro" aquasec/trivy:0.76.0 fs --scanners secret --exit-code 1 --severity HIGH,CRITICAL --skip-dirs /scan/.git /scan
+          # Disable dependency analyzers for the secret-only pass; scan all source files.
+          docker run --rm -v "$PWD:/scan:ro" aquasec/trivy:0.76.0 fs --scanners secret --offline-scan --exit-code 1 --severity HIGH,CRITICAL --skip-dirs /scan/.git /scan
       - name: Scan production image for known vulnerabilities
         if: always()
         run: |
