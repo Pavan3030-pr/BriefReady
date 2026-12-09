@@ -54,6 +54,21 @@ try{
   await tab('Decisions').click();
   await wait(page.getByRole('region',{name:'Review results'}).getByLabel('Decision ledger'));
   await wait(page.getByText('critical priority',{exact:true}).first());
+  const ledger=page.getByLabel('Decision ledger');
+  const meters=ledger.locator('meter');
+  assert.ok(await meters.count()>=4,'Each decision must expose its risk score');
+  for(const meter of await meters.all()){
+    const value=Number(await meter.getAttribute('value'));
+    assert.ok(Number.isInteger(value)&&value>=0&&value<=100);
+    assert.ok((await meter.getAttribute('aria-label')).startsWith('Risk score for '));
+  }
+  await wait(ledger.getByText(/not a probability/).first());
+  for(const width of [360,768,1440]){
+    await page.setViewportSize({width,height:960});
+    await noOverflow(page);
+    await wait(meters.first());
+    if(width===360)await page.screenshot({path:'test-results/decision-risk-mobile.png',fullPage:true});
+  }
   await wait(page.getByTestId('finding-missingDecisions 1'));
   await tab('Client questions').click();
   await wait(page.getByTestId('finding-clientQuestions 1'));
@@ -72,17 +87,22 @@ try{
   assert.ok(copied.includes('Reviewer-proposed deliverables (unverified)'));
   assert.ok(!copied.split('Reviewer-proposed deliverables (unverified)')[0].includes('Reviewed contact form deliverable'));
   assert.ok(copied.includes('REVIEW_REQUIRED'));
+  assert.match(copied,/Risk score: \d+\/100/);
+  assert.ok(copied.includes('Risk explanation:')&&copied.includes('not a probability'));
   await page.getByText('Export options',{exact:true}).click();
   await wait(page.getByLabel('Export format',{exact:true}));
   const downloaded=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download',exact:true}).click();
-  assert.equal((await downloaded).suggestedFilename(),'briefready-project-brief.txt');
+  const txt=await downloaded;
+  assert.equal(txt.suggestedFilename(),'briefready-project-brief.txt');
+  assert.ok((await readFile(await txt.path(),'utf8')).includes('Risk explanation:'));
   await page.getByLabel('Export format',{exact:true}).selectOption('rtf');
   const editable=page.waitForEvent('download');
   await page.getByRole('button',{name:'Download',exact:true}).click();
   const rtf=await editable;
   assert.equal(rtf.suggestedFilename(),'briefready-project-brief.rtf');
   const document=await readFile(await rtf.path(),'utf8');
+  assert.ok(document.includes('Risk explanation:')&&document.includes('Risk score:'));
   assert.ok(document.startsWith('{\\rtf1\\ansi\\uc1'));
   assert.ok(document.includes(input)&&document.includes('REVIEW_REQUIRED')&&document.includes('Reviewer-proposed deliverables (unverified)'));
   await page.getByLabel('Export format',{exact:true}).selectOption('txt');
