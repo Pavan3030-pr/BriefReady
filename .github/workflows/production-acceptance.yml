@@ -71,6 +71,43 @@ jobs:
                   assert e.code in (401, 403), (path, e.code)
           print("PASS: workspace routes enabled and authentication enforced")
           PY
+      - name: Verify authenticated production workspace lifecycle
+        run: |
+          python3 - <<'PY'
+          import os, json, secrets, urllib.request, urllib.error
+          base = os.environ["BRIEFREADY_URL"] + "/api/v1"
+          credentials = {"email":"acceptance-"+secrets.token_hex(12)+"@example.invalid","password":secrets.token_urlsafe(32)}
+          def call(method,path,body=None,token=None,expected=200):
+              headers={"Content-Type":"application/json"}
+              if token: headers["Authorization"]="Bearer "+token
+              req=urllib.request.Request(base+path,data=json.dumps(body).encode() if body is not None else None,headers=headers,method=method)
+              try:
+                  with urllib.request.urlopen(req,timeout=45) as response:
+                      status, raw=response.status,response.read()
+              except urllib.error.HTTPError as e:
+                  status,raw=e.code,b""
+              assert status==expected,(method,path,status,expected)
+              return json.loads(raw) if raw else None
+          call("POST","/accounts/register",credentials,expected=204)
+          token=call("POST","/accounts/login",credentials)["token"]
+          project=None
+          try:
+              project=call("POST","/projects",{"name":"Synthetic acceptance"},token,201)
+              path="/projects/"+project["id"]
+              payload={"name":"Synthetic acceptance","request":"Synthetic test requirement","clarification":"","archived":False,"version":project["version"],"reviewState":""}
+              project=call("PUT",path,payload,token)
+              assert call("GET",path,token=token)["request"]==payload["request"]
+              assert len(call("GET",path+"/history",token=token))>=2
+              call("PUT",path,payload,token,409)
+              print("PASS: authenticated create, update, read, history and stale-write protection")
+          finally:
+              try:
+                  if project: call("DELETE","/projects/"+project["id"]+"?version="+str(project["version"]),token=token,expected=204)
+              finally:
+                  call("POST","/accounts/logout",token=token,expected=204)
+          call("GET","/projects",token=token,expected=401)
+          print("PASS: project cleanup and session revocation")
+          PY
       - name: Verify live AI on synthetic cases
         run: python3 scripts/evaluate_briefs.py "$BRIEFREADY_URL" --live-ai --output live-evaluation-results.json
       - uses: actions/upload-artifact@v4
