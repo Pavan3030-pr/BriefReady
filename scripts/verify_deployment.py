@@ -56,7 +56,7 @@ def main():
     assert clarified["decisionGate"]["status"] == "NEEDS_CLARIFICATION"
     print("PASS: explicit clarification, source provenance, confirmed-only scope and unresolved decision gate.")
     complete = json.loads(call(base, "/api/v1/briefs", {
-        "request": "Build a contact form.\\nDeadline: 2027-01-15\\nBudget: 5000 INR\\nAcceptance criteria: form submits successfully\\nApprover: Product owner",
+        "request": "Build a contact form.\nDeadline: 2027-01-15\nBudget: 5000 INR\nAcceptance criteria: form submits successfully\nApprover: Product owner",
         "allowExternalAi": False})[0])
     assert complete["decisionGate"]["status"] == "HUMAN_REVIEW"
     assert complete["deliverables"] == ["Build a contact form."]
