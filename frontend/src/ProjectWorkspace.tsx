@@ -1,5 +1,5 @@
 import {useState,useRef,useEffect} from 'react';
-import {projectApi,type Project} from './projects';
+import {projectApi,accountApi,type Project} from './projects';
 
 function readiness(p:Project):string {
  try {const state=JSON.parse(p.reviewState||'null');const d=state?.draft;if(!d)return 'Review not generated';if(d.originalRequest!==p.request||d.clarification!==p.clarification||state.dirty)return 'Review needs updating';const count=d.decisionGate?.unresolved;if(!Number.isInteger(count)||count<0)return 'Review status unavailable';return count+' open findings · '+(count===0?'Human review required':'Clarification required');}catch{return 'Review status unavailable';}
@@ -10,6 +10,7 @@ export function ProjectWorkspace({request,clarification,reviewState,onOpen,disab
  const [active,setActive]=useState<Project|null>(null),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [page,setPage]=useState(0),[more,setMore]=useState(false);
  const lock=useRef(false);
+ const [email,setEmail]=useState(''),[password,setPassword]=useState('');
  async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await action()}catch(e){setMessage(e instanceof Error?e.message:'Project operation failed.')}finally{lock.current=false;setBusy(false)}}
  async function refresh(a=archived,p=page){const result=await projectApi<Project[]>(key,'?archived='+a+'&limit=50&offset='+(p*50));setItems(result);setMore(result.length===50);setPage(p)}
  async function update(p:Project,changes:Partial<Pick<Project,'name'|'request'|'clarification'|'archived'|'reviewState'>>){return projectApi<Project>(key,'/'+p.id,'PUT',{name:p.name,request:p.request,clarification:p.clarification,archived:p.archived,version:p.version,reviewState:p.reviewState,...changes})}
@@ -19,10 +20,10 @@ export function ProjectWorkspace({request,clarification,reviewState,onOpen,disab
  const visible=items.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):b.updatedAt.localeCompare(a.updatedAt));
  return <details className="checkpoint-panel"><summary>Saved projects</summary>
  <p className="tiny muted">Optional private server workspace. Source and review state are stored when you save or enable autosave.</p>
- {!connected?<form onSubmit={e=>{e.preventDefault();void run(async()=>{await refresh(false,0);setConnected(true)})}}>
- <label htmlFor="project-key">Workspace access key</label><input id="project-key" type="password" autoComplete="off" value={key} onChange={e=>setKey(e.target.value)} required/>
- <button className="button secondary small" disabled={blocked||!key}>Connect workspace</button></form>:<>
- <button className="button secondary small" disabled={blocked} onClick={()=>{setAutosave(false);setConnected(false);setKey('');setItems([]);setActive(null);setName('');setQuery('');setArchived(false);setPage(0);setMessage('')}}>Disconnect</button>
+ {!connected?<form onSubmit={e=>{e.preventDefault();void run(async()=>{const session=await accountApi('login',email,password);if(!session?.token)throw new Error('Login failed');const result=await projectApi<Project[]>(session.token,'?archived=false&limit=50&offset=0');setKey(session.token);setPassword('');setItems(result);setMore(result.length===50);setConnected(true)})}}>
+ <label htmlFor="project-email">Email</label><input id="project-email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/><label htmlFor="project-key">Password</label><input id="project-key" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} minLength={12} maxLength={128} required/><button type="button" className="button secondary small" disabled={blocked||!email||password.length<12} onClick={()=>void run(async()=>{await accountApi("register",email,password);setMessage("Registration request completed. Sign in to continue.")})}>Register</button>
+ <button className="button secondary small" disabled={blocked||!email||password.length<12}>Sign in</button></form>:<>
+ <button className="button secondary small" disabled={blocked} onClick={()=>void run(async()=>{await accountApi('logout','','',key);setAutosave(false);setConnected(false);setKey('');setItems([]);setActive(null);setName('');setQuery('');setArchived(false);setPage(0);setMessage('')})}>Sign out</button>
  <form onSubmit={e=>{e.preventDefault();void run(async()=>{const p=await projectApi<Project>(key,'','POST',{name:name.trim()});const saved=await update(p,{request,clarification,reviewState});setActive(saved);setName('');setArchived(false);await refresh(false,0);setMessage('Project source saved.')})}}>
  <label htmlFor="project-name">New project name</label><input id="project-name" value={name} maxLength={120} onChange={e=>setName(e.target.value)} required/>
  <button className="button primary small" disabled={blocked||!name.trim()}>Create from current source</button></form>
