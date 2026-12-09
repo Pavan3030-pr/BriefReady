@@ -1,6 +1,9 @@
 import {useState,useRef,useEffect} from 'react';
 import {projectApi,type Project} from './projects';
 
+function readiness(p:Project):string {
+ try {const state=JSON.parse(p.reviewState||'null');const d=state?.draft;if(!d)return 'Review not generated';if(d.originalRequest!==p.request||d.clarification!==p.clarification||state.dirty)return 'Review needs updating';const count=d.decisionGate?.unresolved;if(!Number.isInteger(count)||count<0)return 'Review status unavailable';return count+' open findings · '+(count===0?'Human review required':'Clarification required');}catch{return 'Review status unavailable';}
+}
 export function ProjectWorkspace({request,clarification,reviewState,onOpen,disabled}:{request:string;clarification:string;reviewState:string;onOpen:(p:Project)=>void;disabled:boolean}){
  const [key,setKey]=useState(''),[connected,setConnected]=useState(false),[items,setItems]=useState<Project[]>([]);
  const [archived,setArchived]=useState(false),[query,setQuery]=useState(''),[sort,setSort]=useState('recent'),[name,setName]=useState('');
@@ -28,7 +31,7 @@ export function ProjectWorkspace({request,clarification,reviewState,onOpen,disab
  <label htmlFor="project-search">Search current page</label><input id="project-search" value={query} onChange={e=>setQuery(e.target.value)}/>
  <label htmlFor="project-sort">Sort current page</label><select id="project-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Recently updated</option><option value="name">Name</option></select>
  {visible.length===0&&<p>No matching projects.</p>}
- {visible.map(p=><article className="finding" key={p.id}><div className="finding-body"><strong>{p.name}</strong><p className="tiny muted">Revision {p.version} · {p.request.trim()?'Source saved':'Empty source'}</p>
+ {visible.map(p=><article className="finding" key={p.id}><div className="finding-body"><strong>{p.name}</strong><p className="tiny muted">Revision {p.version} · {p.request.trim()?'Source saved':'Empty source'}</p><p className="tiny">{readiness(p)}</p>
  <button className="button secondary small" disabled={blocked} onClick={()=>void run(async()=>{const fresh=await projectApi<Project>(key,'/'+p.id);if(!window.confirm('Replace current editor source? Unsaved changes will be replaced by the saved project.'))return;setAutosave(false);onOpen(fresh);setActive(fresh)})}>Open</button>
  <button className="button secondary small" disabled={blocked} onClick={()=>{const n=window.prompt('Project name',p.name);if(n?.trim())void run(async()=>{const next=await update(p,{name:n.trim()});if(active?.id===p.id)setActive(next);await refresh()})}}>Rename</button>
  <button className="button secondary small" disabled={blocked} onClick={()=>void run(async()=>{const next=await update(p,{archived:!p.archived});if(active?.id===p.id)setActive(next);await refresh()})}>{p.archived?'Restore':'Archive'}</button>
