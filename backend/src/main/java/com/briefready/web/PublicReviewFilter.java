@@ -25,6 +25,9 @@ public class PublicReviewFilter extends OncePerRequestFilter {
     private final Semaphore inFlight;
     private final boolean trustForwarded;
     private final ReviewDiagnostics diagnostics;
+    private final Semaphore workspaceInFlight=new Semaphore(8);
+    private final WindowLimiter workspaceBudget=new WindowLimiter(300,1,Clock.systemUTC());
+    private final WorkspaceDiagnostics workspaceDiagnostics=new WorkspaceDiagnostics();
     public PublicReviewFilter(int limit,boolean trustForwarded){this(limit,trustForwarded,240,16);}
     public PublicReviewFilter(int limit,boolean trustForwarded,int globalLimit,int concurrentLimit){this(limit,trustForwarded,globalLimit,concurrentLimit,new ReviewDiagnostics());}
     @Autowired
@@ -58,7 +61,24 @@ public class PublicReviewFilter extends OncePerRequestFilter {
             else if(path.equals("/")||path.equals("/index.html"))
                 res.setHeader("Cache-Control","no-cache");
         }
-        // The application has exactly one POST endpoint. Reject noncanonical aliases
+        if(path.startsWith("/api/v1/projects")||path.startsWith("/api/v1/accounts")){
+            String site=req.getHeader("Sec-Fetch-Site");
+            if("cross-site".equalsIgnoreCase(site)||"same-site".equalsIgnoreCase(site)){reject(res,403,"Cross-site workspace requests are not accepted.");return;}
+            String method=req.getMethod();
+            if("PUT".equals(method)&&!path.matches("/api/v1/projects/[0-9a-fA-F-]{36}")){reject(res,404,"Unknown workspace endpoint.");return;}
+            if("DELETE".equals(method)&&!path.matches("/api/v1/projects/[0-9a-fA-F-]{36}(?:/members/[0-9a-fA-F-]{36})?")){reject(res,404,"Unknown workspace endpoint.");return;}
+            if(!workspaceBudget.allow("global")){res.setHeader("Retry-After","60");reject(res,429,"Workspace request budget reached.");return;}
+            if(!workspaceInFlight.tryAcquire()){res.setHeader("Retry-After","2");reject(res,503,"Workspace busy.");return;}
+            long started=System.nanoTime();boolean failed=false;
+            try{route(req,res,chain,path);}
+            catch(ServletException|IOException|RuntimeException|Error e){failed=true;throw e;}
+            finally{workspaceInFlight.release();workspaceDiagnostics.record(failed?500:res.getStatus(),System.nanoTime()-started);}
+            return;
+        }
+        route(req,res,chain,path);
+    }
+    private void route(HttpServletRequest req,HttpServletResponse res,FilterChain chain,String path)throws ServletException,IOException{
+        // Reject noncanonical mutation endpoints before routing. Reject noncanonical aliases
         // before routing, so matrix parameters, encoded paths and duplicate slashes
         // cannot reach a normalized controller mapping without the review safeguards.
         if("PUT".equals(req.getMethod())&&path.matches("/api/v1/projects/[0-9a-fA-F-]{36}")){handleReview(req,res,chain);return;}

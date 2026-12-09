@@ -123,6 +123,22 @@ class PublicReviewFilterTest {
         filter.doFilter(request("{}"),res,(a,b)->b.getWriter().write("ok"));
         assertEquals("ok",res.getContentAsString());
     }
+    @Test void workspaceCrossSiteAndNoncanonicalMutationsRejected() throws Exception {
+        String id="12345678-1234-1234-1234-123456789abc";
+        for(String method:new String[]{"GET","DELETE","POST","PUT"}){
+            var req=new MockHttpServletRequest(method,"/api/v1/projects/"+id);
+            req.addHeader("Sec-Fetch-Site","cross-site");
+            var res=new MockHttpServletResponse();
+            new PublicReviewFilter(60,false).doFilter(req,res,(a,b)->fail("cross-site workspace request"));
+            assertEquals(403,res.getStatus());
+        }
+        for(String method:new String[]{"PUT","DELETE"}){
+            var req=new MockHttpServletRequest(method,"/api/v1/projects/"+id+";");
+            var res=new MockHttpServletResponse();
+            new PublicReviewFilter(60,false).doFilter(req,res,(a,b)->fail("noncanonical mutation"));
+            assertEquals(404,res.getStatus());
+        }
+    }
     @Test void accountAndProjectPostsReachProtectedRouting() throws Exception{
         for(String path:new String[]{"/api/v1/accounts/login","/api/v1/accounts/register","/api/v1/projects"}){
             var req=new MockHttpServletRequest("POST",path);
