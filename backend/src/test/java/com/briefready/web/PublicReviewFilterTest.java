@@ -35,7 +35,7 @@ class PublicReviewFilterTest {
         assertEquals(415,res.getStatus());
     }
     @Test void rateLimitCannotBeBypassedByForwardedHeaderByDefault() throws Exception{
-        var filter=new PublicReviewFilter(1,false);
+        var filter=new PublicReviewFilter(1,false,240,16,new ReviewDiagnostics(),Clock.fixed(Instant.EPOCH,ZoneOffset.UTC));
         var first=request("{}");first.addHeader("X-Forwarded-For","192.0.2.1");
         filter.doFilter(first,new MockHttpServletResponse(),(a,b)->{});
         var second=request("{}");second.addHeader("X-Forwarded-For","192.0.2.2");var res=new MockHttpServletResponse();
@@ -47,7 +47,7 @@ class PublicReviewFilterTest {
         assertTrue(limiter.allow("one"));assertTrue(limiter.allow("one"));assertFalse(limiter.allow("one"));assertFalse(limiter.allow("two"));
     }
     @Test void sharedBudgetAppliesAcrossClientAddresses() throws Exception{
-        var filter=new PublicReviewFilter(60,false,1,16);
+        var filter=new PublicReviewFilter(60,false,1,16,new ReviewDiagnostics(),Clock.fixed(Instant.EPOCH,ZoneOffset.UTC));
         var first=request("{}");first.setRemoteAddr("192.0.2.1");
         filter.doFilter(first,new MockHttpServletResponse(),(a,b)->{});
         var next=request("{}");next.setRemoteAddr("192.0.2.2");var res=new MockHttpServletResponse();
@@ -122,5 +122,18 @@ class PublicReviewFilterTest {
         var res=new MockHttpServletResponse();
         filter.doFilter(request("{}"),res,(a,b)->b.getWriter().write("ok"));
         assertEquals("ok",res.getContentAsString());
+    }
+    @Test void accountAndProjectPostsReachProtectedRouting() throws Exception{
+        for(String path:new String[]{"/api/v1/accounts/login","/api/v1/accounts/register","/api/v1/projects"}){
+            var req=new MockHttpServletRequest("POST",path);
+            req.setContentType("application/json");req.setContent("{}".getBytes(StandardCharsets.UTF_8));
+            var res=new MockHttpServletResponse();
+            new PublicReviewFilter(60,false).doFilter(req,res,(a,b)->b.getWriter().write("ok"));
+            assertEquals("ok",res.getContentAsString());
+            req=new MockHttpServletRequest("POST",path);req.setContentType("application/json");req.addHeader("Sec-Fetch-Site","cross-site");
+            res=new MockHttpServletResponse();
+            new PublicReviewFilter(60,false).doFilter(req,res,(a,b)->fail("cross-site request"));
+            assertEquals(403,res.getStatus());
+        }
     }
 }
