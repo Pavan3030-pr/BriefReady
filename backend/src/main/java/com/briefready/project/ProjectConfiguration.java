@@ -16,7 +16,7 @@ public class ProjectConfiguration {
                                         @Value("${briefready.projects.password}") String password) throws Exception {
         PGSimpleDataSource ds = new PGSimpleDataSource();
         ds.setURL(url); ds.setUser(username); ds.setPassword(password);
-        ds.setConnectTimeout(5); ds.setSocketTimeout(20); ds.setLoginTimeout(5);
+        ds.setConnectTimeout(20); ds.setSocketTimeout(30); ds.setLoginTimeout(25);
         ds.setCurrentSchema("briefready");
         try (var input = getClass().getResourceAsStream("/db/migration/V1__projects.sql")) {
             if (input == null) throw new IllegalStateException("Project schema missing");
