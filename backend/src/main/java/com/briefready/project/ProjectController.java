@@ -19,7 +19,7 @@ public class ProjectController {
     private final ProjectRepository repository;
     private final AccountService accounts;
     public ProjectController(ProjectRepository repository,AccountService accounts){this.repository=repository;this.accounts=accounts;}
-    public record Create(String name) {}
+    public record Create(String name,String request,String clarification,String reviewState) {}
     public record Update(String name,String request,String clarification,boolean archived,long version,String reviewState) {}
     @GetMapping
     public List<ProjectRepository.Project> list(@RequestHeader(value="Authorization",required=false) String key,
@@ -30,7 +30,7 @@ public class ProjectController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProjectRepository.Project create(@RequestHeader(value="Authorization",required=false) String key,@RequestBody Create body) throws SQLException {
-        UUID owner=accounts.authenticate(key!=null&&key.startsWith("Bearer ")?key.substring(7):null); return repository.create(owner,body.name());
+        UUID owner=accounts.authenticate(key!=null&&key.startsWith("Bearer ")?key.substring(7):null); return repository.create(owner,body.name(),body.request()==null?"":body.request(),body.clarification()==null?"":body.clarification(),body.reviewState()==null?"":body.reviewState());
     }
     @GetMapping("/{id}")
     public ProjectRepository.Project get(@RequestHeader(value="Authorization",required=false) String key,@PathVariable UUID id) throws SQLException {

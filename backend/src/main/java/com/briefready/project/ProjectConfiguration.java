@@ -6,12 +6,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Value;
 import org.postgresql.ds.PGSimpleDataSource;
 import java.sql.SQLException;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 
 @Configuration
 @ConditionalOnProperty(name="briefready.projects.enabled",havingValue="true")
 public class ProjectConfiguration {
     @Bean
-    PGSimpleDataSource projectDataSource(@Value("${briefready.projects.jdbc-url}") String url,
+    HikariDataSource projectDataSource(@Value("${briefready.projects.jdbc-url}") String url,
                                         @Value("${briefready.projects.username}") String username,
                                         @Value("${briefready.projects.password}") String password) throws Exception {
         PGSimpleDataSource ds = new PGSimpleDataSource();
@@ -27,9 +29,13 @@ public class ProjectConfiguration {
                 catch (SQLException e) { c.rollback(); throw e; }
             }
         }
-        return ds;
+        HikariConfig config=new HikariConfig();
+        config.setDataSource(ds); config.setMaximumPoolSize(4); config.setMinimumIdle(0);
+        config.setConnectionTimeout(25000); config.setIdleTimeout(60000); config.setMaxLifetime(600000);
+        config.setPoolName("briefready-projects");
+        return new HikariDataSource(config);
     }
-    @Bean ProjectRepository projectRepository(PGSimpleDataSource ds){return new ProjectRepository(ds);}
-    @Bean CollaborationRepository collaborationRepository(PGSimpleDataSource ds){return new CollaborationRepository(ds);}
-    @Bean AccountService accountService(PGSimpleDataSource ds){return new AccountService(ds);}
+    @Bean ProjectRepository projectRepository(HikariDataSource ds){return new ProjectRepository(ds);}
+    @Bean CollaborationRepository collaborationRepository(HikariDataSource ds){return new CollaborationRepository(ds);}
+    @Bean AccountService accountService(HikariDataSource ds){return new AccountService(ds);}
 }
