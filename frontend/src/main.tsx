@@ -90,6 +90,11 @@ function formatDraft(d:BriefDraft,checked:number[],dirty:boolean){
 }
 // RTF uses signed UTF-16 code units. Escape all user-controlled RTF syntax and
 // serialize line breaks explicitly; no HTML, executable fields or remote resources.
+function decisionCsv(d:BriefDraft){
+ const cell=(value:string)=>'"'+(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
+ const rows=[['Priority','Status','Decision','Impact','Question','Evidence','Review status'],...d.decisionLedger.map(x=>[x.priority,x.status,x.title,x.impact,x.question,x.evidence.map(evidenceText).join('; '),'Human review required'])];
+ return '\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+}
 function editableRtf(text:string){
  const encoded=text.replace(/\r\n?/g,'\n').split('').map(ch=>{
   if(ch==='\\'||ch==='{'||ch==='}')return '\\'+ch;
@@ -139,7 +144,7 @@ function Workspace(){
  const [draft,setDraft]=useState<BriefDraft|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[dirty,setDirty]=useState(false);
  const [selected,setSelected]=useState<EvidenceItem|null>(null),[active,setActive]=useState<SectionKey>('confirmed'),[checked,setChecked]=useState<number[]>([]),[links,setLinks]=useState<Resolution[]>([]);
  const [conflictChoices,setConflictChoices]=useState<ConflictChoice[]>([]),[criterionLinks,setCriterionLinks]=useState<CriterionLink[]>([]);
- const [exportFormat,setExportFormat]=useState<'txt'|'rtf'>('txt');
+ const [exportFormat,setExportFormat]=useState<'txt'|'rtf'|'md'|'json'|'csv'>('txt');
  const [printContent,setPrintContent]=useState<string|null>(null);
  const [pendingCheckpoint,setPendingCheckpoint]=useState<SourceCheckpoint|null>(null);
  const [sourceExpanded,setSourceExpanded]=useState(false);
@@ -213,8 +218,8 @@ function Workspace(){
  function download(){
   if(!draft||!current||busy)return;
   const text=formatDraft(draft,checked,dirty);
-  const content=exportFormat==='rtf'?editableRtf(text):text;
-  const url=URL.createObjectURL(new Blob([content],{type:exportFormat==='rtf'?'application/rtf':'text/plain;charset=utf-8'}));
+  const content=exportFormat==='rtf'?editableRtf(text):exportFormat==='json'?JSON.stringify({schemaVersion:1,reviewStatus:'HUMAN_REVIEW_REQUIRED',edited:dirty,brief:text},null,2):exportFormat==='csv'?decisionCsv(draft):exportFormat==='md'?'# BriefReady — Project brief\n\n```text\n'+text.replace(/`/g,'\\u0060')+'\n```\n':text;
+  const url=URL.createObjectURL(new Blob([content],{type:exportFormat==='rtf'?'application/rtf':exportFormat==='json'?'application/json':exportFormat==='csv'?'text/csv;charset=utf-8':exportFormat==='md'?'text/markdown;charset=utf-8':'text/plain;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download='briefready-project-brief.'+exportFormat;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   setNotice('Brief download requested.');
  }
@@ -254,7 +259,7 @@ function Workspace(){
  return <div className="app-shell"><SkipLink target="workspace-main"/>
   <header className="app-header"><Brand/><span className="workspace-divider"/><span className="workspace-label">Review workspace</span><div className="app-header-end"><span className="private-label"><Icon name="lock" size={14}/> Session only</span><button className="button secondary small" type="button" disabled={busy} onClick={reset}>New brief</button><a className="text-link home-link" href="#home">Home</a></div></header>
   <main className="workspace-main" id="workspace-main" tabIndex={-1}>
-   <div className="workspace-heading"><div><div className="workspace-breadcrumb"><span>Client request / review</span></div><h1>Project brief</h1><p>Review source material, resolve open findings and export the project brief.</p></div><div className="actions"><details className="export-options" onKeyDown={e=>{if(e.key==='Escape'&&e.currentTarget.open){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}><summary className="button secondary small"><Icon name="download" size={15}/> Export options <Icon name="chevron" size={13}/></summary><div className="export-panel"><p className="tiny muted">{current?'Download or print this reviewed draft.':'Generate a current review to enable exports.'}</p><label className="export-format">Format <select aria-label="Export format" value={exportFormat} disabled={!current||busy} onChange={e=>setExportFormat(e.target.value==='rtf'?'rtf':'txt')}><option value="txt">Text (.txt)</option><option value="rtf">Editable (.rtf)</option></select></label><button className="button secondary small" type="button" disabled={!current||busy} onClick={download}><Icon name="download" size={15}/> Download</button><button className="button secondary small" type="button" disabled={!current||busy} onClick={printBrief}><Icon name="file" size={15}/> Print / PDF</button></div></details><button className="button primary small" type="button" disabled={!current||busy} onClick={()=>copy()}><Icon name="copy" size={15}/> Copy brief</button></div></div>
+   <div className="workspace-heading"><div><div className="workspace-breadcrumb"><span>Client request / review</span></div><h1>Project brief</h1><p>Review source material, resolve open findings and export the project brief.</p></div><div className="actions"><details className="export-options" onKeyDown={e=>{if(e.key==='Escape'&&e.currentTarget.open){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}><summary className="button secondary small"><Icon name="download" size={15}/> Export options <Icon name="chevron" size={13}/></summary><div className="export-panel"><p className="tiny muted">{current?'Download or print this reviewed draft.':'Generate a current review to enable exports.'}</p><label className="export-format">Format <select aria-label="Export format" value={exportFormat} disabled={!current||busy} onChange={e=>setExportFormat(e.target.value as typeof exportFormat)}><option value="txt">Text (.txt)</option><option value="rtf">Editable (.rtf)</option><option value="md">Markdown (.md)</option><option value="json">Structured brief (.json)</option><option value="csv">Decision register (.csv)</option></select></label><button className="button secondary small" type="button" disabled={!current||busy} onClick={download}><Icon name="download" size={15}/> Download</button><button className="button secondary small" type="button" disabled={!current||busy} onClick={printBrief}><Icon name="file" size={15}/> Print / PDF</button></div></details><button className="button primary small" type="button" disabled={!current||busy} onClick={()=>copy()}><Icon name="copy" size={15}/> Copy brief</button></div></div>
    <div className={"workspace-layout "+(draft?"has-review":"awaiting-review")}>
     <aside className={"source-panel "+(compactSource?"source-compact":"")}>
      {selected&&draft&&<div ref={inspector} tabIndex={-1} className="evidence-inspector" role="region" aria-label="Source evidence"><div className="panel-heading"><div><Icon name="link" size={16}/><h2>Source evidence</h2></div><button type="button" className="text-link" onClick={()=>{setSelected(null);evidenceTrigger.current?.focus();}}>Close</button></div><p className="evidence-location tiny muted">{selected.source==='REQUEST'?'Original request':'Client clarification'} · Characters {selected.start}–{selected.end}</p><SourceHighlight text={selected.source==='REQUEST'?draft.originalRequest:draft.clarification} item={selected}/></div>}
