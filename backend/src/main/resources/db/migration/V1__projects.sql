@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS briefready_projects (
+ id UUID PRIMARY KEY,
+ owner_id UUID NOT NULL,
+ name VARCHAR(120) NOT NULL CHECK (length(trim(name)) > 0),
+ request_text TEXT NOT NULL DEFAULT '' CHECK (length(request_text) <= 12000),
+ clarification TEXT NOT NULL DEFAULT '' CHECK (length(clarification) <= 6000),
+ archived BOOLEAN NOT NULL DEFAULT FALSE,
+ version BIGINT NOT NULL DEFAULT 0 CHECK (version >= 0),
+ updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS briefready_projects_owner_updated_idx
+ ON briefready_projects (owner_id, archived, updated_at DESC, id);
