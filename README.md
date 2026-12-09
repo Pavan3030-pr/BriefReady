@@ -2,7 +2,7 @@
 
 **Turn ambiguous client requests into evidence-backed, reviewable project briefs.**
 
-[Live application](https://briefready-9t5f.onrender.com/) · [Application CI](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48014330870) · [Security checks](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48014330887) · [Public release verification](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48014330856)
+[Live application](https://briefready-9t5f.onrender.com/) · [Application CI](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48300985167) · [Security checks](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48300985296) · [Public release verification](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48300985277)
 
 Built by **Team TechGaint** for CodeElitePune — Round 2.
 
@@ -125,7 +125,7 @@ Returns original request, confirmed requirements, ambiguities, conflicts, decisi
 
 ## Verification
 
-Verified release: [`1d6aa35`](https://github.com/Pavan3030-pr/BriefReady/commit/1d6aa3575dbeb14a1358b0b619c2a53a4e61834f) · December 8, 2026.
+Verified deployed application revision: [`6fffbe3`](https://github.com/Pavan3030-pr/BriefReady/commit/6fffbe3455f28e601fb27a2a39b66d057867c5d2) · December 9, 2026. Production acceptance evidence: [run 48300985277](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48300985277).
 
 | Check | Measured result |
 | --- | ---: |
@@ -173,3 +173,10 @@ Up to eight successful generated reviews are retained in session memory for exac
 
 ### Operations
 Render's service logs include privacy-safe `review_metrics` cumulative summaries at most once per minute on completed review traffic. Counters cover canonical POST outcomes, local/AI/fallback results, active and peak requests (including rejected requests while processing), and disjoint successful-response latency buckets. No client text, addresses, credentials or per-user labels are collected by diagnostics. Counters reset on instance restart; no public metrics endpoint, persistent monitoring store or alerting service is added. Use Render logs and the public acceptance workflow for release diagnosis. These counters are not a production SLO or continuous uptime monitor.
+
+
+### Decision risk and production evidence
+
+The decision ledger prioritizes conflicts and unresolved decisions and distinguishes explicit blockers from ordinary dependencies. Each item exposes a deterministic 0–100 heuristic risk score and explanation; the score is not a probability or approval recommendation. The UI and text exports preserve this distinction. Browser regression checks cover score bounds, accessible meter labels, responsive reflow and exported explanations.
+
+On December 9, 2026, the public production acceptance workflow passed security-header, consent, evidence, conflict-resolution, risk-contract and live AI checks. Ten sequential warm synthetic rule-based requests succeeded (median 287.64 ms, maximum 826.04 ms). These observations exclude cold-start and AI latency and do not establish a production SLA or concurrent capacity. See the linked workflow artifacts for reproducible evidence.
