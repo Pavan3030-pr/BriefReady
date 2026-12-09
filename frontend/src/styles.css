@@ -409,3 +409,37 @@ mark { background: #f2d99a; color: var(--ink); padding: 1px 0; }
   .export-panel { left: 0; right: auto; width: min(100%,280px); }
   .product-hero h1 { font-size: clamp(38px,7vw,48px); }
 }
+
+/* M20: warm editorial workspace, with readable saved-project controls. */
+@media screen {
+ :root { --canvas:#ece6df; --surface:#f7f2ec; --paper:#fffcf7; --rail:#f0e9e1; --ink:#302731; --muted:#62555e; --line:#d7cbc2; --control:#8d7d86; --accent:#67456c; --accent-hover:#4e3254; --accent-soft:#eee2ef; }
+ .workspace-layout,.review-specimen { border-radius:12px; box-shadow:0 8px 28px #392b3510; }
+ .button { border-radius:7px; }
+ .source-input,.edit-text,.export-format select,.resolution-control select { border-radius:7px; }
+ .review-tabs button { border-radius:6px; }
+ .workspace-heading h1 { letter-spacing:-.035em; }
+ .section-heading h3 { font-size:22px; }
+ .finding-text { line-height:1.7; }
+ .project-workspace { border:1px solid var(--line); border-radius:9px; padding:12px; background:var(--surface); }
+ .project-workspace>summary { min-height:32px; padding:6px 0; font-size:14px; }
+ .project-workspace input:not([type=checkbox]),.project-workspace select { display:block; width:100%; min-width:0; min-height:44px; padding:9px 10px; border:1px solid var(--control); border-radius:6px; background:var(--paper); }
+ .project-workspace input[type=checkbox] { accent-color:var(--accent); width:18px; height:18px; vertical-align:middle; }
+ .project-workspace .button.small { min-height:44px; margin:4px 4px 4px 0; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+ .project-workspace .project-card { border:1px solid var(--line); border-radius:8px; background:var(--paper); padding:12px; margin:10px 0; }
+ .project-workspace .project-card:last-child { border-bottom:1px solid var(--line); }
+ .project-workspace .project-card .finding-body { width:100%; max-width:none; }
+ .project-selection,.project-subpanel { background:var(--accent-soft); border:1px solid var(--line); border-radius:7px; padding:10px; margin:10px 0; overflow-wrap:anywhere; }
+ .project-workspace [role=status]:not(:empty) { border-left:3px solid var(--accent); padding:8px; background:var(--paper); }
+ .project-workspace .tiny { font-size:13px; }
+}
+@media screen and (min-width:1121px) {
+ .workspace-main { padding-top:30px; }
+ .source-panel { padding:22px; }
+ .review-body { grid-template-columns:196px minmax(0,1fr); }
+}
+@media screen and (max-width:760px) {
+ .project-workspace .button.small { min-height:44px; }
+ .project-workspace .project-card { padding:10px; }
+ .workspace-layout { border-radius:8px; }
+ .section-heading h3 { font-size:20px; }
+}
