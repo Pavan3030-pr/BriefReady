@@ -1,0 +1,30 @@
+package com.briefready.project;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
+import org.postgresql.ds.PGSimpleDataSource;
+import java.sql.SQLException;
+
+@Configuration
+@ConditionalOnProperty(name="briefready.projects.enabled",havingValue="true")
+public class ProjectConfiguration {
+    @Bean
+    ProjectRepository projectRepository(@Value("${briefready.projects.jdbc-url}") String url,
+                                        @Value("${briefready.projects.username}") String username,
+                                        @Value("${briefready.projects.password}") String password) throws Exception {
+        PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds.setURL(url); ds.setUser(username); ds.setPassword(password);
+        try (var input = getClass().getResourceAsStream("/db/migration/V1__projects.sql")) {
+            if (input == null) throw new IllegalStateException("Project schema missing");
+            String sql = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            try (var c = ds.getConnection()) {
+                c.setAutoCommit(false);
+                try (var s = c.createStatement()) { s.execute(sql); c.commit(); }
+                catch (SQLException e) { c.rollback(); throw e; }
+            }
+        }
+        return new ProjectRepository(ds);
+    }
+}
