@@ -15,6 +15,11 @@ class ProjectRepositoryIntegrationTest {
   try(var in=getClass().getResourceAsStream("/db/migration/V1__projects.sql");var c=ds.getConnection();var s=c.createStatement()){
    s.execute(new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
   }
+  ProjectMigrations.apply(ds);
+  ProjectMigrations.apply(ds);
+  try(var c=ds.getConnection();var q=c.createStatement();var r=q.executeQuery("SELECT count(*) FROM briefready.briefready_schema_history WHERE version=1")){
+   assertTrue(r.next());assertEquals(1,r.getInt(1));
+  }
   var accounts=new AccountService(ds);
   String email=UUID.randomUUID()+"@example.test";
   accounts.register(email,"integration-password-123");
