@@ -355,6 +355,7 @@ try{
   await panel.getByRole('button',{name:'Create from current source'}).click();
   await wait(panel.getByText('Selected: Browser project',{exact:true}));
   assert.equal(stored.request,'Build a contact form.');
+  await wait(panel.getByText('Project source saved.',{exact:true}));
   await panel.getByLabel('Autosave selected project').check();
   await workspace.getByLabel('Original client request').fill('Build a search form.');
   await wait(panel.getByText('Autosaved.',{exact:true}));
