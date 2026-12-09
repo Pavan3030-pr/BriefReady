@@ -37,6 +37,27 @@ jobs:
           assert dependency["priority"] == "CRITICAL" and dependency["riskScore"] == 65
           print("PASS: live decision risk contract")
           PY
+      - name: Measure warm production response times
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, time, statistics
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from verify_deployment import call
+          base = os.environ["BRIEFREADY_URL"]
+          samples = []
+          for i in range(10):
+              start = time.monotonic()
+              raw, _ = call(base, "/api/v1/briefs", {"request":"The system must allow managers to assign tasks.","allowExternalAi":False})
+              elapsed = round((time.monotonic()-start)*1000, 2)
+              draft = json.loads(raw)
+              assert draft["mode"] == "RULE_BASED_DRAFT" and draft["decisionLedger"]
+              samples.append(elapsed)
+              time.sleep(1)
+          report = {"scope":"10 sequential warm synthetic rule-based requests; not a load test or SLA","samples_ms":samples,"median_ms":statistics.median(samples),"max_ms":max(samples),"successful":len(samples)}
+          Path("production-performance.json").write_text(json.dumps(report, indent=2)+"\n")
+          print(json.dumps(report))
+          PY
       - name: Verify live AI on synthetic cases
         run: python3 scripts/evaluate_briefs.py "$BRIEFREADY_URL" --live-ai --output live-evaluation-results.json
       - uses: actions/upload-artifact@v4
@@ -46,3 +67,4 @@ jobs:
           path: |
             public-release-results.json
             live-evaluation-results.json
+            production-performance.json
