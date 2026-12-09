@@ -20,6 +20,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class PublicReviewFilter extends OncePerRequestFilter {
     static final int MAX_BODY=128*1024;
+    static final int MAX_PROJECT_BODY=1024*1024;
     private final WindowLimiter limiter,globalLimiter;
     private final Semaphore inFlight;
     private final boolean trustForwarded;
@@ -31,8 +32,11 @@ public class PublicReviewFilter extends OncePerRequestFilter {
                               @Value("${briefready.trust-forwarded:false}") boolean trustForwarded,
                               @Value("${briefready.global-request-limit:240}") int globalLimit,
                               @Value("${briefready.max-inflight-reviews:16}") int concurrentLimit,ReviewDiagnostics diagnostics){
-        this.limiter=new WindowLimiter(Math.max(1,limit),4096,Clock.systemUTC());
-        this.globalLimiter=new WindowLimiter(Math.max(1,globalLimit),1,Clock.systemUTC());
+        this(limit,trustForwarded,globalLimit,concurrentLimit,diagnostics,Clock.systemUTC());
+    }
+    PublicReviewFilter(int limit,boolean trustForwarded,int globalLimit,int concurrentLimit,ReviewDiagnostics diagnostics,Clock clock){
+        this.limiter=new WindowLimiter(Math.max(1,limit),4096,clock);
+        this.globalLimiter=new WindowLimiter(Math.max(1,globalLimit),1,clock);
         this.inFlight=new Semaphore(Math.max(1,concurrentLimit));
         this.trustForwarded=trustForwarded;this.diagnostics=diagnostics;
     }
@@ -57,8 +61,11 @@ public class PublicReviewFilter extends OncePerRequestFilter {
         // The application has exactly one POST endpoint. Reject noncanonical aliases
         // before routing, so matrix parameters, encoded paths and duplicate slashes
         // cannot reach a normalized controller mapping without the review safeguards.
+        if("PUT".equals(req.getMethod())&&path.matches("/api/v1/projects/[0-9a-fA-F-]{36}")){handleReview(req,res,chain);return;}
         if(!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
         res.setHeader("Cache-Control","no-store");
+        if(path.equals("/api/v1/accounts/logout")){chain.doFilter(req,res);return;}
+        if(path.equals("/api/v1/accounts/login")||path.equals("/api/v1/accounts/register")||path.equals("/api/v1/projects")){handleReview(req,res,chain);return;}
         if(!"/api/v1/briefs".equals(path)){reject(res,404,"Unknown review endpoint.");return;}
         long started=diagnostics.begin();
         boolean failed=false;
@@ -82,7 +89,8 @@ public class PublicReviewFilter extends OncePerRequestFilter {
         if(charset!=null&&!charset.equalsIgnoreCase("UTF-8")&&!charset.equalsIgnoreCase("UTF8")){
             reject(res,415,"Send JSON encoded as UTF-8.");return;
         }
-        if(req.getContentLengthLong()>MAX_BODY){reject(res,413,"Request body is too large.");return;}
+        int maxBody=req.getRequestURI().startsWith("/api/v1/projects")?MAX_PROJECT_BODY:MAX_BODY;
+        if(req.getContentLengthLong()>maxBody){reject(res,413,"Request body is too large.");return;}
         String client=req.getRemoteAddr();
         if(trustForwarded){
             // Only enable behind a trusted ingress that overwrites X-Forwarded-For.
@@ -97,8 +105,8 @@ public class PublicReviewFilter extends OncePerRequestFilter {
             res.setHeader("Retry-After","2");reject(res,503,"Review service is busy. Please retry shortly.");return;
         }
         try {
-            byte[] body=req.getInputStream().readNBytes(MAX_BODY+1);
-            if(body.length>MAX_BODY){reject(res,413,"Request body is too large.");return;}
+            byte[] body=req.getInputStream().readNBytes(maxBody+1);
+            if(body.length>maxBody){reject(res,413,"Request body is too large.");return;}
             try{
                 // Reject malformed UTF-8 and raw NUL (including UTF-16/32 JSON).
                 var decoded=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
