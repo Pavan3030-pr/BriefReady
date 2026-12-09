@@ -2,7 +2,7 @@
 
 **Turn ambiguous client requests into evidence-backed, reviewable project briefs.**
 
-[Live application](https://briefready-9t5f.onrender.com/) · [Application CI](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48300985167) · [Security checks](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48300985296) · [Public release verification](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48300985277)
+[Live application](https://briefready-9t5f.onrender.com/) · [Application CI](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330727077) · [Security checks](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330726998) · [Public release verification](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330727237)
 
 Built by **Team TechGaint** for CodeElitePune — Round 2.
 
@@ -18,7 +18,7 @@ BriefReady separates explicit requirements from vague wording, conflicting commi
 | **ScopeConflict** | Deterministic contradiction checks, normalized quantity and duration comparisons, and optional AI conflict suggestions. |
 | **DecisionGate** | Prioritized open decisions for budget, schedule, acceptance, approver and dependencies. Human review is always required. |
 | **Clarification loop** | Review client answers, validate relevance, explicitly resolve supported conflicts and preserve original evidence. |
-| **Review and export** | Editable findings, client questions, checklists, clipboard, TXT, Word-compatible RTF and browser PDF printing. |
+| **Review and export** | Editable findings, client questions, checklists, clipboard, TXT, Word-compatible RTF, Markdown, JSON, CSV and browser PDF printing. |
 
 [Round 2 requirement traceability and judge walkthrough](docs/round-2-compliance.md)
 
@@ -48,7 +48,7 @@ flowchart TD
     UI --> X["Human review · checklist · local exports"]
 ```
 
-The backend owns evidence and validation; Groq supplies classification labels, not rewritten requirements. Local rule-based review remains available without a provider key. The React build is served by the Spring Boot application in a single Docker container on Render. No database or login is required.
+The backend owns evidence and validation; Groq supplies classification labels, not rewritten requirements. Local rule-based review remains available without a provider key. The React build is served by the Spring Boot application in a single Docker container on Render. Guest review requires neither a database nor login. Optional authenticated workspaces use PostgreSQL for projects, versions, sessions and reviewer decisions.
 
 **Stack:** Java 21, Spring Boot 4.1.3, Jackson, React 19, TypeScript, Vite, Groq (GPT-OSS), Docker, GitHub Actions.
 
@@ -75,7 +75,7 @@ The backend owns evidence and validation; Groq supplies classification labels, n
 
 </details>
 
-Screenshots are from the final release's automated browser tests using synthetic requests, not design mockups. The landing page includes a clearly labeled illustrative preview; the result screenshot shows actual rule-based output.
+Screenshots are from earlier automated browser tests using synthetic requests, not design mockups. The landing page includes a clearly labeled illustrative preview; the result screenshot shows actual rule-based output.
 
 ## Run locally
 
@@ -125,9 +125,17 @@ curl -s http://localhost:8080/api/v1/briefs \
 
 Returns original request, confirmed requirements, ambiguities, conflicts, decision ledger, deliverables, proposed acceptance checks, client questions and source evidence. Optional clarification, resolution, conflict-choice and criterion-link fields support reviewer-controlled reanalysis. Inputs are limited to 12,000 request characters, 6,000 clarification characters and 200 excerpts.
 
+## Authenticated workspace
+
+Enable optional persistence with `BRIEFREADY_PROJECTS_ENABLED=true`, `BRIEFREADY_PROJECTS_JDBC_URL`, `BRIEFREADY_PROJECTS_USERNAME` and `BRIEFREADY_PROJECTS_PASSWORD` in the backend environment. Set `BRIEFREADY_ACCOUNTS_REGISTRATION_ENABLED=true` to allow registration. Never commit credentials. The production deployment uses a dedicated `briefready` schema in a shared PostgreSQL database; schema separation is not separate credential isolation. The current free database expires December 21, 2026; migrate or renew before expiration. Account recovery and email verification are not provided.
+
+Owners can save, archive, restore and delete projects, inspect revision history and invite registered reviewers. Reviewers can submit revision-specific decisions without owner edit permissions. [Live workspace acceptance evidence](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330727237) covers authenticated CRUD, stale writes, cross-account isolation, reviewer approvals and revocation.
+
 ## Verification
 
-Verified deployed application revision: [`6fffbe3`](https://github.com/Pavan3030-pr/BriefReady/commit/6fffbe3455f28e601fb27a2a39b66d057867c5d2) · December 9, 2026. Production acceptance evidence: [run 48300985277](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48300985277).
+Verified deployed application revision: [`3d13537`](https://github.com/Pavan3030-pr/BriefReady/commit/3d135375bcc8afb2d8157462a7314713966eadc1) · December 9, 2026. Production acceptance evidence: [run 48330727237](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330727237).
+
+The numerical benchmarks below are historical measurements from the earlier release, not fresh measurements of the current revision.
 
 | Check | Measured result |
 | --- | ---: |
@@ -152,7 +160,7 @@ The complete CI pipeline additionally runs browser, accessibility, container, se
 
 ## Security and scope
 
-The API enforces strict JSON validation, bounded bodies, no-store responses, restrictive security headers and rate/concurrency limits. Provider calls use explicit consent, strict schema validation, deadlines, bounded retries and outage cooldown. Drafts remain in browser session memory; the application does not persist client text. Avoid confidential material when opting into Groq; provider retention is subject to its own data controls.
+The API enforces strict JSON validation, bounded bodies, no-store responses, restrictive security headers and rate/concurrency limits. Provider calls use explicit consent, strict schema validation, deadlines, bounded retries and outage cooldown. Guest drafts remain in browser session memory. Signed-in users can explicitly save projects or enable autosave; saved source and review state are persisted in PostgreSQL and accessible to authorized users. Avoid confidential material when opting into Groq; provider retention is subject to its own data controls.
 
 BriefReady is decision support, not contractual approval. Conservative rules and model agreement cannot establish complete semantic correctness. The measured tests use synthetic inputs and bounded local resources, not an independent penetration test, full accessibility certification or production SLA. Free hosting may cold-start, and provider quotas apply.
 
@@ -168,7 +176,7 @@ docs/         Application screenshots
 ```
 
 ### Source recovery
-The workspace supports explicit portable JSON source checkpoints. Save the original request and client answers, reopen the file to preview, then restore and generate a fresh review. The file contains private source text, not generated findings, reviewer edits or AI consent. Restoring clears previous findings and selections and turns external AI off. No automatic local storage, server persistence or upload is used.
+The workspace supports explicit portable JSON source checkpoints. Save the original request and client answers, reopen the file to preview, then restore and generate a fresh review. The file contains private source text, not generated findings, reviewer edits or AI consent. Restoring clears previous findings and selections and turns external AI off. The checkpoint operation itself does not upload data or use automatic local storage; authenticated project saving is a separate feature.
 
 ### Review comparison
 Up to eight successful generated reviews are retained in session memory for exact source-linked finding comparison. Changes are grouped as added or removed confirmed requirements, ambiguities, deliverables and conflict witnesses; the comparison includes generation mode and decision-gate state. This is not semantic equivalence, approval history or persistent storage. Reviewer edits are excluded, and replacing or resetting the project clears history.
