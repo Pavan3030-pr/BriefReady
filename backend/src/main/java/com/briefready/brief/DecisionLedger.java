@@ -50,12 +50,12 @@ final class DecisionLedger {
             var uncertain=unclear.stream().filter(i->d.topic().matcher(i.quote()).find()).toList();
             if(conflict.isPresent()){
                 var c=conflict.get();
-                items.add(new BriefDraft.DecisionItem(d.key(),d.title(),"CONFLICT",d.priority(),d.impact(),d.question(),List.of(c.first(),c.second())));
+                items.add(new BriefDraft.DecisionItem(d.key(),d.title(),"CONFLICT",d.priority(),d.impact()+" Conflicting source statements require an explicit client choice.",d.question(),List.of(c.first(),c.second())));
             }else if(!known.isEmpty()&&uncertain.isEmpty()){
                 items.add(new BriefDraft.DecisionItem(d.key(),d.title(),"RECORDED",d.priority(),d.impact(),d.question(),known));
             }else{
                 var evidence=new ArrayList<BriefDraft.EvidenceItem>(known);evidence.addAll(uncertain);
-                items.add(new BriefDraft.DecisionItem(d.key(),d.title(),"OPEN",d.priority(),d.impact(),d.question(),List.copyOf(evidence)));
+                items.add(new BriefDraft.DecisionItem(d.key(),d.title(),"OPEN",d.priority(),d.impact()+(evidence.isEmpty()?" No confirmed source value is available.":" Source evidence is incomplete or uncertain; confirm the value with the client."),d.question(),List.copyOf(evidence)));
             }
         }
         for(var s:segments)if(DEPENDENCY.matcher(s.quote()).find()){
@@ -63,7 +63,8 @@ final class DecisionLedger {
                 "A prerequisite may block sequencing or delivery.","Who owns this dependency, when will it be satisfied, and what evidence will establish completion?",List.of(s.evidence(s.quote()))));
         }
         // Stable ordering: contradictions first, then open blockers, then recorded decisions.
-        items.sort(Comparator.comparingInt(DecisionLedger::decisionRank));
+        items.sort(Comparator.comparingInt(DecisionLedger::decisionRank)
+            .thenComparingInt(item -> item.evidence().isEmpty() ? 1 : 0));
         return List.copyOf(items);
     }
     static int decisionRank(BriefDraft.DecisionItem item){
