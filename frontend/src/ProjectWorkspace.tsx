@@ -25,8 +25,9 @@ export function ProjectWorkspace({request,clarification,reviewState,onOpen,disab
  const [dialog,setDialog]=useState<{title:string;description:string;label?:string;initial?:string;max?:number;action:(value:string)=>void}|null>(null);
  const [dialogValue,setDialogValue]=useState('');
  const dialogRef=useRef<HTMLDialogElement>(null);
- function ask(spec:NonNullable<typeof dialog>){setDialogValue(spec.initial??'');setDialog(spec)}
- useEffect(()=>{const el=dialogRef.current;if(dialog&&el&&!el.open)el.showModal();else if(!dialog&&el?.open)el.close()},[dialog]);
+ const dialogTrigger=useRef<HTMLElement|null>(null);
+ function ask(spec:NonNullable<typeof dialog>){dialogTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setDialogValue(spec.initial??'');setDialog(spec)}
+ useEffect(()=>{const el=dialogRef.current;if(dialog&&el&&!el.open)el.showModal();else if(!dialog&&el?.open){el.close();dialogTrigger.current?.focus()}},[dialog]);
  const lock=useRef(false);
  const [email,setEmail]=useState(''),[password,setPassword]=useState('');
  async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await action()}catch(e){setMessage(e instanceof Error?e.message:'Project operation failed.')}finally{lock.current=false;setBusy(false)}}
@@ -69,8 +70,8 @@ export function ProjectWorkspace({request,clarification,reviewState,onOpen,disab
  <button className="button secondary small" disabled={blocked||page===0} onClick={()=>void run(()=>refresh(archived,page-1))}>Previous page</button>
  <button className="button secondary small" disabled={blocked||!more} onClick={()=>void run(()=>refresh(archived,page+1))}>Next page</button>
  </>}
- <dialog ref={dialogRef} aria-labelledby="workspace-dialog-title" aria-describedby="workspace-dialog-description" onCancel={()=>setDialog(null)} style={{width:'min(440px, calc(100% - 32px))',border:'1px solid #d6cfc4',borderRadius:16,padding:24,background:'#fffaf3',color:'#302b26',boxShadow:'0 20px 60px #0003'}}>
- {dialog&&<form onSubmit={e=>{e.preventDefault();const action=dialog.action;setDialog(null);action(dialogValue)}}><h2 id="workspace-dialog-title">{dialog.title}</h2><p id="workspace-dialog-description">{dialog.description}</p>{dialog.label&&<><label htmlFor="workspace-dialog-value">{dialog.label}</label><input id="workspace-dialog-value" value={dialogValue} maxLength={dialog.max} onChange={e=>setDialogValue(e.target.value)}/></>}<div style={{display:'flex',gap:8,justifyContent:'flex-end',flexWrap:'wrap',marginTop:16}}><button type="button" autoFocus className="button secondary small" onClick={()=>setDialog(null)}>Cancel</button><button className="button primary small" type="submit">Confirm</button></div></form>}
+ <dialog ref={dialogRef} aria-labelledby="workspace-dialog-title" aria-describedby="workspace-dialog-description" onCancel={e=>{e.preventDefault();setDialog(null)}} className="workspace-dialog">
+ {dialog&&<form onSubmit={e=>{e.preventDefault();const action=dialog.action;setDialog(null);action(dialogValue)}}><h2 id="workspace-dialog-title">{dialog.title}</h2><p id="workspace-dialog-description">{dialog.description}</p>{dialog.label&&<><label htmlFor="workspace-dialog-value">{dialog.label}</label><input id="workspace-dialog-value" value={dialogValue} maxLength={dialog.max} onChange={e=>setDialogValue(e.target.value)}/></>}<div className="workspace-dialog-actions"><button type="button" autoFocus className="button secondary small" onClick={()=>setDialog(null)}>Cancel</button><button className="button primary small" type="submit">Confirm</button></div></form>}
  </dialog>
  <p role="status" className="tiny">{busy?'Working…':message}</p>
  </details>

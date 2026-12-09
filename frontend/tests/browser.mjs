@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
 
 const origin=process.env.BRIEFREADY_URL||'http://localhost:8080';
 const browser=await chromium.launch({headless:true});
@@ -372,6 +374,32 @@ try{
     await wait(panel.getByText('Decision recorded for revision '+stored.version,{exact:true}));
   }
   assert.deepEqual(decisions.map(d=>d.decision),['APPROVED','REJECTED']);
+  const rename=panel.getByRole('button',{name:'Rename',exact:true});
+  await rename.click();
+  await workspace.getByLabel('Project name',{exact:true}).fill('Discarded rename');
+  await workspace.keyboard.press('Escape');
+  await workspace.getByRole('dialog').waitFor({state:'hidden'});
+  assert.equal(stored.name,'Browser project');
+  assert.ok(await rename.evaluate(el=>document.activeElement===el),'Dialog must restore trigger focus');
+  const remove=panel.getByRole('button',{name:'Delete',exact:true});
+  for(const width of [360,768,1440]){
+    await workspace.setViewportSize({width,height:900});
+    await remove.click();
+    const modal=workspace.getByRole('dialog');
+    await wait(modal);
+    await noOverflow(workspace);
+    assert.ok(await modal.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}));
+    await workspace.screenshot({path:'test-results/authenticated-dialog-'+width+'.png'});
+    if(width===1440){
+      await workspace.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+      const result=await workspace.evaluate(async()=>await window.axe.run(document.querySelector('.workspace-dialog'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
+      assert.deepEqual(result.violations.map(v=>v.id),[],'Authenticated dialog accessibility');
+    }
+    await modal.getByRole('button',{name:'Cancel'}).click();
+    await modal.waitFor({state:'hidden'});
+    assert.equal(stored.name,'Browser project');
+  }
+
   await workspace.close();
   const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const m=await mobile.newPage();
