@@ -24,8 +24,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
       - name: Build deployable image
-        run: docker build -t briefready:security .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: briefready:security
+          cache-from: type=gha,scope=briefready-security
+          cache-to: type=gha,scope=briefready-security,mode=max,ignore-error=true
       - name: Export image without granting scanner Docker socket access
         run: docker save briefready:security -o /tmp/briefready-image.tar
       - name: Scan repository for exposed credentials

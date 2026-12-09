@@ -26,11 +26,11 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-      - name: Install browser test runner
+      - name: Install pinned browser test packages
         working-directory: frontend
-        run: |
-          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0 axe-core@4.10.3
-          npx playwright install --with-deps chromium firefox webkit
+        run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0 axe-core@4.10.3
+      - name: Pull official preinstalled browser test image
+        run: docker pull mcr.microsoft.com/playwright:v1.55.0-noble
       - name: Test and package
         run: |
           mkdir -p backend/target/classes/static
@@ -49,7 +49,12 @@ jobs:
           curl -fsS http://localhost:8080/ | grep -q BriefReady
           curl -fsS -H 'Content-Type: application/json' -d '{"request":"The site must include a contact form."}' http://localhost:8080/api/v1/briefs >/tmp/draft.json
           python3 -c 'import json; d=json.load(open("/tmp/draft.json")); assert d["confirmedRequirements"][0]["quote"] == "The site must include a contact form."'
-          (cd frontend && node tests/browser.mjs && node tests/accessibility.mjs)
+          # Same pinned browser revision and full test suite; avoid runner-specific apt mirrors.
+          docker run --rm --network host --ipc=host --init \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD/frontend:/workspace" -w /workspace \
+            mcr.microsoft.com/playwright:v1.55.0-noble \
+            sh -c 'node tests/browser.mjs && node tests/accessibility.mjs'
       - name: Upload browser verification screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -63,8 +68,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
       - name: Build production image
-        run: docker build --tag briefready:ci .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: briefready:ci
+          cache-from: type=gha,scope=briefready-ci
+          cache-to: type=gha,scope=briefready-ci,mode=max,ignore-error=true
       - name: Verify non-root container and API
         run: |
           set -eu
