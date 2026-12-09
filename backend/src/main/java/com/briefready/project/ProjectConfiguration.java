@@ -17,12 +17,13 @@ public class ProjectConfiguration {
         PGSimpleDataSource ds = new PGSimpleDataSource();
         ds.setURL(url); ds.setUser(username); ds.setPassword(password);
         ds.setConnectTimeout(5); ds.setSocketTimeout(20); ds.setLoginTimeout(5);
+        ds.setCurrentSchema("briefready");
         try (var input = getClass().getResourceAsStream("/db/migration/V1__projects.sql")) {
             if (input == null) throw new IllegalStateException("Project schema missing");
             String sql = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             try (var c = ds.getConnection()) {
                 c.setAutoCommit(false);
-                try (var s = c.createStatement()) { s.execute(sql); c.commit(); }
+                try (var s = c.createStatement()) { s.execute("CREATE SCHEMA IF NOT EXISTS briefready"); s.execute("SET LOCAL search_path TO briefready"); s.execute(sql); c.commit(); }
                 catch (SQLException e) { c.rollback(); throw e; }
             }
         }
