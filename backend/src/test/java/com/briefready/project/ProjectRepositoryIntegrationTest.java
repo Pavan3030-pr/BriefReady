@@ -26,6 +26,17 @@ class ProjectRepositoryIntegrationTest {
   try(var c=ds.getConnection();var q=c.prepareStatement("DELETE FROM briefready_accounts WHERE id=?")){q.setObject(1,account);q.executeUpdate();}
   var repo=new ProjectRepository(ds);
   var owner=UUID.randomUUID();var other=UUID.randomUUID();
+  var atomic=repo.create(owner,"Atomic project","Initial request","Initial answer","{\"draft\":null}");
+  try {
+   var persisted=repo.find(owner,atomic.id()).orElseThrow();
+   assertEquals("Initial request",persisted.request());
+   assertEquals("Initial answer",persisted.clarification());
+   assertEquals("{\"draft\":null}",persisted.reviewState());
+   var initialHistory=repo.history(owner,atomic.id(),10,0);
+   assertEquals(1,initialHistory.size());
+   assertEquals(persisted,initialHistory.get(0));
+   assertTrue(repo.find(other,atomic.id()).isEmpty());
+  } finally {repo.delete(owner,atomic.id(),atomic.version());}
   var p=repo.create(owner,"Integration project");
   try {
    assertTrue(repo.find(other,p.id()).isEmpty());
