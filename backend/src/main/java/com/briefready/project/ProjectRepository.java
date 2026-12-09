@@ -14,7 +14,7 @@ public final class ProjectRepository {
     public ProjectRepository(DataSource dataSource) { this.dataSource = java.util.Objects.requireNonNull(dataSource); }
 
     public record Project(UUID id, String name, String request, String clarification,
-                          boolean archived, long version, Instant updatedAt) {}
+                          boolean archived, long version, Instant updatedAt, String reviewState) {}
 
     public Project create(UUID owner, String name) throws SQLException {
         validateName(name);
@@ -22,7 +22,7 @@ public final class ProjectRepository {
         try (Connection c = dataSource.getConnection();
              PreparedStatement s = c.prepareStatement("""
                  INSERT INTO briefready_projects (id, owner_id, name)
-                 VALUES (?, ?, ?) RETURNING id,name,request_text,clarification,archived,version,updated_at
+                 VALUES (?, ?, ?) RETURNING id,name,request_text,clarification,archived,version,updated_at,review_state
                  """)) {
             s.setObject(1,id); s.setObject(2,owner); s.setString(3,name.strip());
             try (ResultSet r = s.executeQuery()) { if (!r.next()) throw new SQLException("Project creation failed"); return read(r); }
@@ -32,7 +32,7 @@ public final class ProjectRepository {
     public Optional<Project> find(UUID owner, UUID id) throws SQLException {
         try (Connection c = dataSource.getConnection();
              PreparedStatement s = c.prepareStatement("""
-                 SELECT id,name,request_text,clarification,archived,version,updated_at
+                 SELECT id,name,request_text,clarification,archived,version,updated_at,review_state
                  FROM briefready_projects WHERE owner_id=? AND id=?
                  """)) {
             s.setObject(1,owner); s.setObject(2,id);
@@ -44,7 +44,7 @@ public final class ProjectRepository {
         if (limit < 1 || limit > 100 || offset < 0 || offset > 100000) throw new IllegalArgumentException("Invalid page");
         try (Connection c = dataSource.getConnection();
              PreparedStatement s = c.prepareStatement("""
-                 SELECT id,name,request_text,clarification,archived,version,updated_at
+                 SELECT id,name,request_text,clarification,archived,version,updated_at,review_state
                  FROM briefready_projects WHERE owner_id=? AND archived=?
                  ORDER BY updated_at DESC,id LIMIT ? OFFSET ?
                  """)) {
@@ -59,19 +59,19 @@ public final class ProjectRepository {
 
     /** Empty result means absent, unauthorized or stale revision; callers must not distinguish ownership. */
     public Optional<Project> update(UUID owner, UUID id, long expectedVersion, String name,
-                                    String request, String clarification, boolean archived) throws SQLException {
+                                    String request, String clarification, boolean archived, String reviewState) throws SQLException {
         validateName(name);
-        if (expectedVersion < 0 || request == null || request.length() > 12000 ||
+        if (reviewState == null || reviewState.length() > 500000 || expectedVersion < 0 || request == null || request.length() > 12000 ||
             clarification == null || clarification.length() > 6000) throw new IllegalArgumentException("Invalid project draft");
         try (Connection c = dataSource.getConnection();
              PreparedStatement s = c.prepareStatement("""
-                 UPDATE briefready_projects SET name=?,request_text=?,clarification=?,archived=?,
+                 UPDATE briefready_projects SET name=?,request_text=?,clarification=?,archived=?,review_state=?,
                  version=version+1,updated_at=CURRENT_TIMESTAMP
                  WHERE owner_id=? AND id=? AND version=?
-                 RETURNING id,name,request_text,clarification,archived,version,updated_at
+                 RETURNING id,name,request_text,clarification,archived,version,updated_at,review_state
                  """)) {
             s.setString(1,name.strip()); s.setString(2,request); s.setString(3,clarification);
-            s.setBoolean(4,archived); s.setObject(5,owner); s.setObject(6,id); s.setLong(7,expectedVersion);
+            s.setBoolean(4,archived); s.setString(5,reviewState); s.setObject(6,owner); s.setObject(7,id); s.setLong(8,expectedVersion);
             try (ResultSet r = s.executeQuery()) { return r.next()?Optional.of(read(r)):Optional.empty(); }
         }
     }
@@ -91,6 +91,6 @@ public final class ProjectRepository {
     private static Project read(ResultSet r) throws SQLException {
         return new Project(r.getObject("id",UUID.class),r.getString("name"),r.getString("request_text"),
                 r.getString("clarification"),r.getBoolean("archived"),r.getLong("version"),
-                r.getTimestamp("updated_at").toInstant());
+                r.getTimestamp("updated_at").toInstant(),r.getString("review_state"));
     }
 }
