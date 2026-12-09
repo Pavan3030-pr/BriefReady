@@ -90,6 +90,9 @@ jobs:
               return json.loads(raw) if raw else None
           call("POST","/accounts/register",credentials,expected=204)
           token=call("POST","/accounts/login",credentials)["token"]
+          reviewer={"email":"acceptance-"+secrets.token_hex(12)+"@example.invalid","password":secrets.token_urlsafe(32)}
+          call("POST","/accounts/register",reviewer,expected=204)
+          reviewer_token=call("POST","/accounts/login",reviewer)["token"]
           project=None
           try:
               project=call("POST","/projects",{"name":"Synthetic acceptance"},token,201)
@@ -100,11 +103,28 @@ jobs:
               assert len(call("GET",path+"/history",token=token))>=2
               call("PUT",path,payload,token,409)
               print("PASS: authenticated create, update, read, history and stale-write protection")
+              call("GET",path,token=reviewer_token,expected=404)
+              call("PUT",path,{**payload,"version":project["version"]},reviewer_token,409)
+              assert not any(x["projectId"]==project["id"] for x in call("GET","/projects/review-inbox",token=reviewer_token))
+              call("POST",path+"/members",{"email":reviewer["email"]},token,204)
+              members=call("GET",path+"/members",token=token)
+              member=next(x for x in members if x["email"]==reviewer["email"])
+              assert any(x["projectId"]==project["id"] for x in call("GET","/projects/review-inbox",token=reviewer_token))
+              vote={"version":project["version"],"decision":"APPROVED","comment":"Synthetic acceptance"}
+              call("POST",path+"/decisions",vote,reviewer_token,204)
+              call("POST",path+"/decisions",vote,reviewer_token,409)
+              assert any(x["decision"]=="APPROVED" for x in call("GET",path+"/decisions",token=token))
+              call("DELETE",path+"/members/"+member["id"],token=token,expected=204)
+              assert not any(x["projectId"]==project["id"] for x in call("GET","/projects/review-inbox",token=reviewer_token))
+              print("PASS: reviewer isolation, approval, duplicate rejection and access revocation")
           finally:
               try:
                   if project: call("DELETE","/projects/"+project["id"]+"?version="+str(project["version"]),token=token,expected=204)
               finally:
-                  call("POST","/accounts/logout",token=token,expected=204)
+                  try:
+                      call("POST","/accounts/logout",token=reviewer_token,expected=204)
+                  finally:
+                      call("POST","/accounts/logout",token=token,expected=204)
           call("GET","/projects",token=token,expected=401)
           print("PASS: project cleanup and session revocation")
           PY
