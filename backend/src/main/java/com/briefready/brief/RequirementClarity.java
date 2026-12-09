@@ -32,7 +32,10 @@ final class RequirementClarity {
     static boolean uncertain(String q){
         return UNCERTAIN.matcher(q).find()&&!concreteTrigger(q);
     }
+    // Additional conservative gates for unresolved references and deferred scope.
+    private static final Pattern DEFERRED=Pattern.compile("(?i)\\b(?:to be determined|to be confirmed|TBD|TBC|as needed|as appropriate|at some point|subject to confirmation|details to follow|same as before|as discussed|industry standard|user friendly|high availability|low latency)\\b");
+    static boolean deferred(String q){return DEFERRED.matcher(q).find();}
     static boolean blocked(String q){
-        return vague(q)||uncertain(q)||META.matcher(q).find()||CONTEXT.matcher(q).find()||REPORTED.matcher(q).find()||q.contains("?");
+        return deferred(q)||vague(q)||uncertain(q)||META.matcher(q).find()||CONTEXT.matcher(q).find()||REPORTED.matcher(q).find()||q.contains("?");
     }
 }
