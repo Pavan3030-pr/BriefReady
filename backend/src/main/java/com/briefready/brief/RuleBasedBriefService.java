@@ -75,6 +75,7 @@ public class RuleBasedBriefService {
                 if(output&&!NEGATIVE.matcher(q).find())deliverables.putIfAbsent(q,s.evidence(q));
             } else {
                 String reason=blocked.contains(s.id())?"Potential conflict — resolve before confirming."
+                    :RequirementClarity.deferred(q)?"Replace deferred or implicit scope with an explicit, measurable client decision."
                     :RequirementClarity.vague(q)?"Specify the vague term with a measurable criterion."
                     :RequirementClarity.uncertain(q)?"Resolve the condition or alternative before confirming."
                     :"Confirm the intended requirement and acceptance criteria.";
