@@ -40,3 +40,17 @@ DROP TRIGGER IF EXISTS briefready_version_capture ON briefready_projects;
 CREATE TRIGGER briefready_version_capture AFTER INSERT OR UPDATE ON briefready_projects
  FOR EACH ROW EXECUTE FUNCTION briefready_capture_version();
 INSERT INTO briefready_project_versions SELECT id,version,name,request_text,clarification,archived,updated_at,review_state FROM briefready_projects ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS briefready_reviewers (
+ project_id UUID NOT NULL REFERENCES briefready_projects(id) ON DELETE CASCADE,
+ account_id UUID NOT NULL REFERENCES briefready_accounts(id) ON DELETE CASCADE,
+ PRIMARY KEY(project_id,account_id)
+);
+CREATE TABLE IF NOT EXISTS briefready_approvals (
+ project_id UUID NOT NULL REFERENCES briefready_projects(id) ON DELETE CASCADE,
+ version BIGINT NOT NULL, reviewer_id UUID NOT NULL,
+ decision VARCHAR(12) NOT NULL CHECK(decision IN ('APPROVED','REJECTED')),
+ comment TEXT NOT NULL CHECK(length(comment)<=2000),
+ decided_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ PRIMARY KEY(project_id,version,reviewer_id)
+);

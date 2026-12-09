@@ -28,5 +28,6 @@ public class ProjectConfiguration {
         return ds;
     }
     @Bean ProjectRepository projectRepository(PGSimpleDataSource ds){return new ProjectRepository(ds);}
+    @Bean CollaborationRepository collaborationRepository(PGSimpleDataSource ds){return new CollaborationRepository(ds);}
     @Bean AccountService accountService(PGSimpleDataSource ds){return new AccountService(ds);}
 }

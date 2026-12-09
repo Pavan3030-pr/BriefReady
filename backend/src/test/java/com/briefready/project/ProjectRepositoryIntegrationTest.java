@@ -46,7 +46,27 @@ class ProjectRepositoryIntegrationTest {
    assertEquals("",history.get(2).request());
    assertTrue(repo.history(other,p.id(),10,0).isEmpty());
    assertEquals(saved.version(),repo.history(owner,p.id(),1,1).get(0).version());
-   assertTrue(repo.delete(owner,p.id(),archived.version()));
+   var collaboration=new CollaborationRepository(ds);
+   String reviewerEmail=UUID.randomUUID()+"@example.test";
+   accounts.register(reviewerEmail,"integration-password-123");
+   UUID reviewer=accounts.authenticate(accounts.login(reviewerEmail,"integration-password-123"));
+   try {
+    assertFalse(collaboration.grant(other,p.id(),reviewerEmail));
+    assertTrue(collaboration.grant(owner,p.id(),reviewerEmail));
+    assertEquals(reviewer,collaboration.members(owner,p.id()).get(0).id());
+    assertTrue(collaboration.inbox(reviewer).isEmpty());
+    var reopened=repo.update(owner,p.id(),archived.version(),archived.name(),archived.request(),archived.clarification(),false,archived.reviewState()).orElseThrow();
+    assertEquals(p.id(),collaboration.inbox(reviewer).get(0).projectId());
+    assertFalse(collaboration.decide(other,p.id(),reopened.version(),"APPROVED",""));
+    assertFalse(collaboration.decide(reviewer,p.id(),archived.version(),"APPROVED",""));
+    assertTrue(collaboration.decide(reviewer,p.id(),reopened.version(),"APPROVED","Reviewed"));
+    assertFalse(collaboration.decide(reviewer,p.id(),reopened.version(),"REJECTED",""));
+    assertEquals(1,collaboration.decisions(owner,p.id()).size());
+    assertTrue(collaboration.decisions(other,p.id()).isEmpty());
+    assertTrue(collaboration.revoke(owner,p.id(),reviewer));
+    assertTrue(collaboration.inbox(reviewer).isEmpty());
+    assertTrue(repo.delete(owner,p.id(),reopened.version()));
+   } finally {try(var c=ds.getConnection();var q=c.prepareStatement("DELETE FROM briefready_accounts WHERE id=?")){q.setObject(1,reviewer);q.executeUpdate();}}
    assertTrue(repo.history(owner,p.id(),10,0).isEmpty());
    assertTrue(repo.find(owner,p.id()).isEmpty());
   } finally {var remaining=repo.find(owner,p.id());if(remaining.isPresent())repo.delete(owner,p.id(),remaining.get().version());}

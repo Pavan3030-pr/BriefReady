@@ -65,6 +65,7 @@ public class PublicReviewFilter extends OncePerRequestFilter {
         if(!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
         res.setHeader("Cache-Control","no-store");
         if(path.equals("/api/v1/accounts/logout")){chain.doFilter(req,res);return;}
+        if(path.matches("/api/v1/projects/[0-9a-fA-F-]{36}/(?:members|decisions)")){handleReview(req,res,chain);return;}
         if(path.equals("/api/v1/accounts/login")||path.equals("/api/v1/accounts/register")||path.equals("/api/v1/projects")){handleReview(req,res,chain);return;}
         if(!"/api/v1/briefs".equals(path)){reject(res,404,"Unknown review endpoint.");return;}
         long started=diagnostics.begin();
