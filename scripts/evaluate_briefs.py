@@ -23,6 +23,7 @@ def evaluate(base, cases, ai=False):
     outcomes, latencies = [], []
     integrity_errors = 0
     fallback_count = 0
+    critical = {name: [0,0] for name in ("ambiguities","conflicts","decisions")}
     for case in cases:
         payload = {"request": case["source"], "clarification": case.get("clarification",""),
                    "resolutions":case.get("resolutions",[]),
@@ -132,6 +133,18 @@ def evaluate(base, cases, ai=False):
                 errors.append(f"Redundant or resolved client question: {forbidden}")
         if "firstQuestionContains" in case and (not questions or case["firstQuestionContains"].casefold() not in questions[0].casefold()):
             errors.append("Incorrect question priority")
+        # Positive labels are explicit; unlabeled issues are not treated as negatives.
+        expected_issues=set(case.get("criticalAmbiguities",[]))
+        found_issues={x["quote"] for x in draft["ambiguities"]}
+        critical["ambiguities"][0]+=len(expected_issues & found_issues)
+        critical["ambiguities"][1]+=len(expected_issues)
+        if case.get("minConflicts",0)>0:
+            critical["conflicts"][0]+=min(len(draft["conflicts"]),case["minConflicts"])
+            critical["conflicts"][1]+=case["minConflicts"]
+        for key,status in case.get("decision",{}).items():
+            if status in ("OPEN","CONFLICT"):
+                critical["decisions"][1]+=1
+                critical["decisions"][0]+=int(decisions.get(key)==status)
         outcomes.append({"id":case["id"],"category":case["category"],"mode":draft["mode"],"latencyMs":duration,"errors":errors})
         print(f"{case['id']}: {'PASS' if not errors else 'FAIL'} ({duration:.1f} ms)",flush=True)
         for error in errors:
@@ -143,10 +156,13 @@ def evaluate(base, cases, ai=False):
         precision,recall=ratio(tp,tp+fp),ratio(tp,tp+fn)
         metrics[name]={"truePositive":tp,"falsePositive":fp,"falseNegative":fn,"precision":precision,"recall":recall,
                        "f1":round(2*precision*recall/(precision+recall),4) if precision+recall else 0}
+    critical_report={name:{"detected":hit,"labeled":total,"recall":ratio(hit,total) if total else None} for name,(hit,total) in critical.items()}
+    hit=sum(v[0] for v in critical.values()); total=sum(v[1] for v in critical.values())
+    critical_report["overall"]={"detected":hit,"labeled":total,"recall":ratio(hit,total) if total else None}
     passed=sum(not x["errors"] for x in outcomes)
     return {"mode":"live-ai" if ai else "fallback","caseCount":len(cases),"passed":passed,
             "failed":len(cases)-passed,"evidenceIntegrityErrors":integrity_errors,"aiFallbackCount":fallback_count,
-            "metrics":metrics,"latencyMs":{"median":round(statistics.median(latencies),2),"max":max(latencies)},
+            "metrics":metrics,"criticalIssueRecall":critical_report,"latencyMs":{"median":round(statistics.median(latencies),2),"max":max(latencies)},
             "cases":outcomes}
 
 def main():
@@ -174,6 +190,10 @@ def main():
     summary={k:v for k,v in report.items() if k!="cases"}
     print(json.dumps(summary,indent=2))
     # Exact case acceptance is intentional; passing provenance alone is insufficient.
+    if args.suite=="regression" and not args.live_ai:
+        for name, result in report["criticalIssueRecall"].items():
+            if not result["labeled"] or result["recall"] < 0.9:
+                raise SystemExit(f"Critical issue recall gate failed: {name}: {result}")
     if report["failed"] or report["evidenceIntegrityErrors"] or report["aiFallbackCount"]:
         raise SystemExit(1)
 

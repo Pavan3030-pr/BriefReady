@@ -66,9 +66,11 @@ The deployment smoke test now exercises the original guest journey, exact numeri
 | At least 50 labeled requests | Count the regression suite in the CI evaluation artifact |
 | 100% quote traceability | Zero evidence integrity errors required by evaluator |
 | At least 95% confirmed precision | Read measured precision and denominator in evaluation artifact |
-| At least 90% critical-issue recall | Not established by confirmed-requirement recall; requires separate critical-issue labels |
+| At least 90% critical-issue recall | Separate positive-label recall for ambiguity excerpts, minimum conflict counts and open/conflicting decision IDs; regression gate requires at least 90% in each category and overall. See CI artifact. |
 | At least 50% preparation time reduction | Not measured; requires timed manual comparison |
 | At least 90% human workflow success | Not measured; automated browser checks are not human success rates |
 | 6–10 interviews | No verified interview evidence available |
 
 Submission gate: public guest link, public source repository, updated PDF, completed features, technology and implementation details, changes from plan, and three proposed Round 3 improvements. Verify anonymous access to the final PDF separately. Do not claim unmeasured outcomes.
+
+Critical-issue labels are maintainer-authored synthetic cases, not an independent human holdout. Conflict counts measure minimum-count detection, not exact conflict-pair recall. Unlabeled issues are not negatives; this metric does not measure critical-issue precision. Human study and final PDF remain separate acceptance items.

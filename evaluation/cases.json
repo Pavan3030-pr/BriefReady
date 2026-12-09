@@ -8,6 +8,9 @@
     ],
     "deliverables": [
       "The site must include a contact form."
+    ],
+    "criticalAmbiguities": [
+      "Make it modern."
     ]
   },
   {
@@ -155,6 +158,9 @@
     ],
     "deliverables": [
       "The app must include a CSV export."
+    ],
+    "criticalAmbiguities": [
+      "The app must include a nice dashboard."
     ]
   },
   {
@@ -173,6 +179,9 @@
     ],
     "deliverables": [
       "Add an invoice list."
+    ],
+    "criticalAmbiguities": [
+      "The portal must support chat if budget permits."
     ]
   },
   {
@@ -184,6 +193,9 @@
     ],
     "deliverables": [
       "The site must include a help page."
+    ],
+    "criticalAmbiguities": [
+      "We could add a chatbot."
     ]
   },
   {
@@ -195,6 +207,9 @@
     ],
     "deliverables": [
       "The team must implement audit logs."
+    ],
+    "criticalAmbiguities": [
+      "The client might want voice search."
     ]
   },
   {
@@ -217,6 +232,9 @@
     ],
     "deliverables": [
       "Provide a contact form."
+    ],
+    "criticalAmbiguities": [
+      "The app must have login or guest access."
     ]
   },
   {
