@@ -30,7 +30,7 @@ public class ProjectController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
     }
     public record Create(String name) {}
-    public record Update(String name,String request,String clarification,boolean archived,long version) {}
+    public record Update(String name,String request,String clarification,boolean archived,long version,String reviewState) {}
     @GetMapping
     public List<ProjectRepository.Project> list(@RequestHeader(value="X-Workspace-Key",required=false) String key,
         @RequestParam(defaultValue="false") boolean archived,@RequestParam(defaultValue="50") int limit,
@@ -48,7 +48,7 @@ public class ProjectController {
     }
     @PutMapping("/{id}")
     public ProjectRepository.Project update(@RequestHeader(value="X-Workspace-Key",required=false) String key,@PathVariable UUID id,@RequestBody Update body) throws SQLException {
-        authorize(key); return repository.update(owner,id,body.version(),body.name(),body.request(),body.clarification(),body.archived())
+        authorize(key); return repository.update(owner,id,body.version(),body.name(),body.request(),body.clarification(),body.archived(),body.reviewState()==null?"":body.reviewState())
             .orElseThrow(()->new ResponseStatusException(HttpStatus.CONFLICT,"Project unavailable or changed"));
     }
     @DeleteMapping("/{id}")
