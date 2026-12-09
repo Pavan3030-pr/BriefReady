@@ -25,6 +25,8 @@ RUN set -eu; \
     done
 
 FROM eclipse-temurin:21-jre-jammy
+# Apply distribution security fixes before dropping root privileges.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 RUN groupadd --system briefready && useradd --system --gid briefready --home-dir /app briefready
 COPY --from=backend --chown=briefready:briefready /app/target/briefready-0.1.0.jar /app/briefready.jar
