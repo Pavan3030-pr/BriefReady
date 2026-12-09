@@ -11,7 +11,7 @@ import java.sql.SQLException;
 @ConditionalOnProperty(name="briefready.projects.enabled",havingValue="true")
 public class ProjectConfiguration {
     @Bean
-    ProjectRepository projectRepository(@Value("${briefready.projects.jdbc-url}") String url,
+    PGSimpleDataSource projectDataSource(@Value("${briefready.projects.jdbc-url}") String url,
                                         @Value("${briefready.projects.username}") String username,
                                         @Value("${briefready.projects.password}") String password) throws Exception {
         PGSimpleDataSource ds = new PGSimpleDataSource();
@@ -25,6 +25,8 @@ public class ProjectConfiguration {
                 catch (SQLException e) { c.rollback(); throw e; }
             }
         }
-        return new ProjectRepository(ds);
+        return ds;
     }
+    @Bean ProjectRepository projectRepository(PGSimpleDataSource ds){return new ProjectRepository(ds);}
+    @Bean AccountService accountService(PGSimpleDataSource ds){return new AccountService(ds);}
 }
