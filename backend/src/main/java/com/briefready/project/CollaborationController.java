@@ -11,7 +11,7 @@ import java.util.*;
 public class CollaborationController {
  private final CollaborationRepository repo;private final AccountService accounts;
  public CollaborationController(CollaborationRepository repo,AccountService accounts){this.repo=repo;this.accounts=accounts;}
- private UUID actor(String key)throws SQLException{return accounts.authenticate(key!=null&&key.startsWith("Bearer ")?key.substring(7):null);}
+ private UUID actor(String key)throws SQLException{return accounts.authenticate(WorkspaceAuthorization.token(key));}
  public record Grant(String email){}
  public record Vote(long version,String decision,String comment){}
  @GetMapping("/review-inbox")
@@ -26,5 +26,4 @@ public class CollaborationController {
  public void decide(@RequestHeader(value="Authorization",required=false) String key,@PathVariable UUID id,@RequestBody Vote body)throws SQLException{if(!repo.decide(actor(key),id,body.version(),body.decision(),body.comment()))throw new ResponseStatusException(HttpStatus.CONFLICT);}
  @GetMapping("/{id}/decisions")
  public List<CollaborationRepository.Decision> decisions(@RequestHeader(value="Authorization",required=false) String key,@PathVariable UUID id)throws SQLException{return repo.decisions(actor(key),id);}
- @ExceptionHandler(IllegalArgumentException.class) @ResponseStatus(HttpStatus.BAD_REQUEST) public void invalid(){}
 }

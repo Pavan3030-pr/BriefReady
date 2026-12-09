@@ -93,6 +93,7 @@ public final class ProjectRepository {
     }
 
     public boolean delete(UUID owner, UUID id, long expectedVersion) throws SQLException {
+        if(expectedVersion<0) throw new IllegalArgumentException("Invalid revision");
         try (Connection c = dataSource.getConnection();
              PreparedStatement s = c.prepareStatement("DELETE FROM briefready_projects WHERE owner_id=? AND id=? AND version=?")) {
             s.setObject(1,owner); s.setObject(2,id); s.setLong(3,expectedVersion);

@@ -29,6 +29,5 @@ public class AccountController {
   try{return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("token",accounts.login(c.email(),c.password())));}finally{capacity.release();}
  }
  @PostMapping("/logout") @ResponseStatus(HttpStatus.NO_CONTENT)
- public void logout(@RequestHeader(value="Authorization",required=false) String header)throws SQLException{accounts.logout(header!=null&&header.startsWith("Bearer ")?header.substring(7):null);}
- @ExceptionHandler(IllegalArgumentException.class) @ResponseStatus(HttpStatus.BAD_REQUEST) public void invalid(){}
+ public void logout(@RequestHeader(value="Authorization",required=false) String header)throws SQLException{accounts.logout(WorkspaceAuthorization.token(header));}
 }
