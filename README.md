@@ -20,6 +20,8 @@ BriefReady separates explicit requirements from vague wording, conflicting commi
 | **Clarification loop** | Review client answers, validate relevance, explicitly resolve supported conflicts and preserve original evidence. |
 | **Review and export** | Editable findings, client questions, checklists, clipboard, TXT, Word-compatible RTF and browser PDF printing. |
 
+[Round 2 requirement traceability and judge walkthrough](docs/round-2-compliance.md)
+
 ## Architecture
 
 ```mermaid
@@ -129,14 +131,14 @@ Verified deployed application revision: [`6fffbe3`](https://github.com/Pavan3030
 
 | Check | Measured result |
 | --- | ---: |
-| Backend regression tests | 109/109 |
+| Backend regression tests (Dec 9 CI) | 148/148 |
 | Labeled synthetic scenarios | 150/150 |
 | Requirement and deliverable F1 on labeled suites | 1.00 |
 | Evidence integrity errors on labeled and live suites | 0 |
 | Automated accessibility states (3 browser engines) | 30/30 |
 | Sustained local reviews (512 MiB, 1 CPU) | 120/120 |
 | Sustained local p95 latency | 597.34 ms |
-| Public HTTPS acceptance | 10/10 |
+| Public HTTPS acceptance + risk contract | 11/11 |
 | Live Groq evaluation | 6/6 |
 | Live Groq median response | 1.87 s |
 | Configured high/critical security scans | Passed |
