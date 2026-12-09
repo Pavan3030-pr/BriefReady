@@ -59,13 +59,19 @@ final class DecisionLedger {
             }
         }
         for(var s:segments)if(DEPENDENCY.matcher(s.quote()).find()){
-            items.add(new BriefDraft.DecisionItem("dependency-"+s.source()+"-"+s.start(),"Delivery dependency","OPEN","HIGH",
-                "A prerequisite may block sequencing or delivery.","Who owns this dependency, when will it be satisfied, and what evidence will establish completion?",List.of(s.evidence(s.quote()))));
+            boolean blocking = explicitBlocker(s.quote());
+            items.add(new BriefDraft.DecisionItem("dependency-"+s.source()+"-"+s.start(),"Delivery dependency","OPEN",blocking?"CRITICAL":"HIGH",
+                blocking?"Source explicitly describes a delivery blocker; confirm its owner and resolution before proceeding.":"A prerequisite may block sequencing or delivery.","Who owns this dependency, when will it be satisfied, and what evidence will establish completion?",List.of(s.evidence(s.quote()))));
         }
         // Stable ordering: contradictions first, then open blockers, then recorded decisions.
         items.sort(Comparator.comparingInt(DecisionLedger::decisionRank)
             .thenComparingInt(item -> item.evidence().isEmpty() ? 1 : 0));
         return List.copyOf(items);
+    }
+    private static final Pattern EXPLICIT_BLOCKER=Pattern.compile("(?i)\\b(?:blocked by|cannot\\s+.{1,100}\\s+until|must\\s+.{1,100}\\s+before)\\b");
+    private static final Pattern NEGATED_BLOCKER=Pattern.compile("(?i)\\b(?:not|never|no longer|may|might|could|if)\\b");
+    static boolean explicitBlocker(String quote){
+        return EXPLICIT_BLOCKER.matcher(quote).find() && !NEGATED_BLOCKER.matcher(quote).find() && !quote.contains("?");
     }
     static int decisionRank(BriefDraft.DecisionItem item){
         int status=switch(item.status()){
