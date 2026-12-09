@@ -6,6 +6,7 @@ import {generateBrief,type BriefDraft,type EvidenceItem,type Resolution,type Con
 import {encodeCheckpoint,decodeCheckpoint,MAX_CHECKPOINT_BYTES,type SourceCheckpoint} from './checkpoint';
 import {makeRevision,compareRevisions,REVISION_LIMIT,type ReviewRevision} from './revisions';
 import './styles.css';
+import {ProjectWorkspace} from './ProjectWorkspace';
 
 const EXAMPLE='We need a customer portal. The portal must include a contact form. The portal must allow customers to download invoices. The portal must include login. The portal must not include login. Make it modern and fast. Budget is flexible. Deadline soon.';
 const GITHUB='https://github.com/Pavan3030-pr/BriefReady';
@@ -270,6 +271,7 @@ function Workspace(){
       <label className="consent"><input type="checkbox" checked={allowAi} disabled={busy} onChange={e=>setAllowAi(e.target.checked)}/><span><strong>Enable AI-assisted review</strong><small>Send source text to Groq. Avoid confidential information. Rule-based review works without this.</small></span></label>
       <button className="button primary full" type="submit" disabled={!request.trim()||busy}>{busy?<><span className="spinner"/> Reviewing request…</>:<><Icon name="file"/> {draft?'Regenerate review':'Generate review'} <Icon name="arrow" size={16}/></>}</button>
      </form>
+     <ProjectWorkspace request={request} clarification={clarification} disabled={busy} onOpen={p=>{clearCheckpoint();clearHistory();setRequest(p.request);setClarification(p.clarification);setAllowAi(false);setDraft(null);setDirty(false);setSelected(null);setChecked([]);setLinks([]);setConflictChoices([]);setCriterionLinks([]);setActive('confirmed');setPrintContent(null);setError('');setNotice('Saved project source opened. Generate a fresh review.');}}/>
      <details className="checkpoint-panel"><summary>Project source checkpoint</summary>
       <p className="tiny muted">Save or restore original client text as a private JSON file. No automatic storage or upload. Generated findings and reviewer edits are not included.</p>
       <button className="button secondary small" type="button" disabled={busy||!request.trim()} onClick={saveCheckpoint}><Icon name="download" size={15}/> Save source checkpoint</button>
