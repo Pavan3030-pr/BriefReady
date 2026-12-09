@@ -361,14 +361,14 @@ try{
   await wait(panel.getByText('Autosaved.',{exact:true}));
   assert.equal(stored.request,'Build a search form.');
   assert.equal(writes,1);
-  workspace.once('dialog',d=>d.accept());
-  await panel.getByRole('button',{name:'Open',exact:true}).click();
+  
+  await panel.getByRole('button',{name:'Open',exact:true}).click();await workspace.getByRole('dialog').getByRole('button',{name:'Confirm'}).click();
   await wait(panel.getByText('Selected: Browser project',{exact:true}));
   await panel.getByRole('button',{name:'Review inbox',exact:true}).click();
   await wait(panel.getByRole('button',{name:'Approve revision'}));
   for(const decision of ['Approve revision','Reject revision']){
-    workspace.once('dialog',d=>d.accept('Browser review'));
-    await panel.getByRole('button',{name:decision}).click();
+    
+    await panel.getByRole('button',{name:decision}).click();await workspace.getByLabel('Review comment (optional)').fill('Browser review');await workspace.getByRole('dialog').getByRole('button',{name:'Confirm'}).click();
     await wait(panel.getByText('Decision recorded for revision '+stored.version,{exact:true}));
   }
   assert.deepEqual(decisions.map(d=>d.decision),['APPROVED','REJECTED']);
