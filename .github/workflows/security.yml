@@ -31,7 +31,9 @@ jobs:
           context: .
           load: true
           tags: briefready:security
-          cache-from: type=gha,scope=briefready-security
+          cache-from: |
+            type=gha,scope=briefready-security
+            type=gha,scope=briefready-ci
           cache-to: type=gha,scope=briefready-security,mode=max,ignore-error=true
       - name: Export image without granting scanner Docker socket access
         run: docker save briefready:security -o /tmp/briefready-image.tar
