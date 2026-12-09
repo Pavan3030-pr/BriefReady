@@ -56,3 +56,19 @@ The free PostgreSQL instance expires December 21, 2026. The dedicated schema sha
 3. Measured workflow efficiency: conduct timed human review comparisons against manual brief preparation, record correction rates and usability outcomes, and improve the highest-friction steps.
 
 These are proposed future improvements, not completed features. No human time-saving claim or production SLA is asserted. The updated submission PDF and manual visual review remain separate submission tasks.
+
+## M25 acceptance contract
+
+The deployment smoke test now exercises the original guest journey, exact numeric conflict blocking, explicitly linked clarification, confirmed-only deliverables and the human-review gate. CI also runs browser editing, checklist and copy/export tests and the labeled evaluation suites. These are executable checks, not substitutes for a human usability study.
+
+| Original plan target | Evidence / acceptance |
+| --- | --- |
+| At least 50 labeled requests | Count the regression suite in the CI evaluation artifact |
+| 100% quote traceability | Zero evidence integrity errors required by evaluator |
+| At least 95% confirmed precision | Read measured precision and denominator in evaluation artifact |
+| At least 90% critical-issue recall | Not established by confirmed-requirement recall; requires separate critical-issue labels |
+| At least 50% preparation time reduction | Not measured; requires timed manual comparison |
+| At least 90% human workflow success | Not measured; automated browser checks are not human success rates |
+| 6–10 interviews | No verified interview evidence available |
+
+Submission gate: public guest link, public source repository, updated PDF, completed features, technology and implementation details, changes from plan, and three proposed Round 3 improvements. Verify anonymous access to the final PDF separately. Do not claim unmeasured outcomes.

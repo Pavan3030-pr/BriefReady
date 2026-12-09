@@ -40,6 +40,29 @@ def main():
     numeric = json.loads(call(base, "/api/v1/briefs", {"request": "The site must have five pages. The site must have three pages.", "allowExternalAi": False})[0])
     assert numeric["conflicts"] and not numeric["confirmedRequirements"], "Exact numeric conflict not blocked"
     print("PASS: exact numeric conflict blocked.")
+    # Round 1/2 contract: clarification must be explicit and source-linked.
+    answer = "The portal must include a two-column layout."
+    clarified = json.loads(call(base, "/api/v1/briefs", {
+        "request": "Make it modern.", "clarification": answer,
+        "resolutions": [{"requestStart": 0, "clarificationStart": 0}],
+        "allowExternalAi": False})[0])
+    assert clarified["originalRequest"] == "Make it modern."
+    assert clarified["clarification"] == answer
+    assert len(clarified["resolvedAmbiguities"]) == 1
+    assert clarified["resolvedAmbiguities"][0]["original"]["quote"] == "Make it modern."
+    assert clarified["resolvedAmbiguities"][0]["answer"]["quote"] == answer
+    assert clarified["deliverables"] == [answer]
+    assert clarified["missingDecisions"] and clarified["clientQuestions"]
+    assert clarified["decisionGate"]["status"] == "NEEDS_CLARIFICATION"
+    print("PASS: explicit clarification, source provenance, confirmed-only scope and unresolved decision gate.")
+    complete = json.loads(call(base, "/api/v1/briefs", {
+        "request": "Build a contact form.\\nDeadline: 2027-01-15\\nBudget: 5000 INR\\nAcceptance criteria: form submits successfully\\nApprover: Product owner",
+        "allowExternalAi": False})[0])
+    assert complete["decisionGate"]["status"] == "HUMAN_REVIEW"
+    assert complete["deliverables"] == ["Build a contact form."]
+    assert not complete["missingDecisions"]
+    assert len(complete["acceptanceChecks"]) == 1
+    print("PASS: complete scope advances only to human review, not automatic approval.")
     if args.live_ai:
         assert health.get("aiConfigured"), "Backend AI key is not configured"
         data = json.loads(call(base, "/api/v1/briefs", {"request": source, "allowExternalAi": True})[0])
