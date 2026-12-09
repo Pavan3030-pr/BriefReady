@@ -106,6 +106,18 @@ try{
   assert.ok(document.startsWith('{\\rtf1\\ansi\\uc1'));
   assert.ok(document.includes(input)&&document.includes('REVIEW_REQUIRED')&&document.includes('Reviewer-proposed deliverables (unverified)'));
   await page.getByLabel('Export format',{exact:true}).selectOption('txt');
+  for(const format of ['md','json','csv']){
+    await page.getByLabel('Export format',{exact:true}).selectOption(format);
+    const pending=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download',exact:true}).click();
+    const file=await pending;
+    assert.equal(file.suggestedFilename(),'briefready-project-brief.'+format);
+    const bytes=await readFile(await file.path(),'utf8');
+    if(format==='md'){assert.ok(bytes.includes(input)&&bytes.includes('REVIEW_REQUIRED'));}
+    if(format==='json'){const data=JSON.parse(bytes);assert.equal(data.schemaVersion,1);assert.equal(data.reviewStatus,'HUMAN_REVIEW_REQUIRED');assert.equal(data.brief,copied);}
+    if(format==='csv'){assert.ok(bytes.startsWith('\uFEFF"Priority","Status","Decision"'));assert.ok(bytes.includes('Human review required'));assert.ok(bytes.split('\r\n').length>=5);}
+  }
+  await page.getByLabel('Export format',{exact:true}).selectOption('txt');
   // The native print dialog is browser-owned; verify the complete local print document.
   await page.evaluate(()=>{window.print=()=>{window.__printRequested=true}});
   await page.getByRole('button',{name:'Print / PDF',exact:true}).click();
@@ -316,6 +328,50 @@ try{
   assert.ok(evidenceExport.includes('Reviewer-proposed requirements (unverified)'));
   assert.ok(evidenceExport.includes('Unsupported extra feature'));
   await evidencePage.close();
+  // Authenticated UI contract using deterministic mocked account/project responses.
+  // Real database authorization is exercised separately by persistence integration.
+  const workspace=await context.newPage();
+  workspace.on('pageerror',e=>errors.push(e.message));
+  let stored=null, writes=0, decisions=[];
+  const id='11111111-1111-4111-8111-111111111111';
+  await workspace.route('**/api/v1/accounts/**',route=>route.fulfill({json:{token:'test-session'}}));
+  await workspace.route('**/api/v1/projects**',async route=>{
+    const req=route.request(),url=new URL(req.url()),method=req.method(),suffix=url.pathname.split('/projects')[1];
+    assert.equal(req.headers().authorization,'Bearer test-session');
+    if(suffix==='/review-inbox')return route.fulfill({json:stored?[{...stored,projectId:id}]:[]});
+    if(suffix.endsWith('/decisions')&&method==='POST'){decisions.push(req.postDataJSON());return route.fulfill({status:204});}
+    if(method==='POST'){stored={...req.postDataJSON(),id,version:1,archived:false,updatedAt:new Date().toISOString()};return route.fulfill({json:stored});}
+    if(method==='PUT'){writes++;stored={...stored,...req.postDataJSON(),version:stored.version+1};return route.fulfill({json:stored});}
+    return route.fulfill({json:suffix==='/'+id?stored:stored?[stored]:[]});
+  });
+  await workspace.goto(origin+'/#workspace');
+  await workspace.getByLabel('Original client request').fill('Build a contact form.');
+  const panel=workspace.locator('.project-workspace');
+  await panel.locator('summary').click();
+  await panel.getByLabel('Email',{exact:true}).fill('owner@example.test');
+  await panel.getByLabel('Password',{exact:true}).fill('test-password-123');
+  await panel.getByRole('button',{name:'Sign in',exact:true}).click();
+  await panel.getByLabel('New project name').fill('Browser project');
+  await panel.getByRole('button',{name:'Create from current source'}).click();
+  await wait(panel.getByText('Selected: Browser project',{exact:true}));
+  assert.equal(stored.request,'Build a contact form.');
+  await panel.getByLabel('Autosave selected project').check();
+  await workspace.getByLabel('Original client request').fill('Build a search form.');
+  await wait(panel.getByText('Autosaved.',{exact:true}));
+  assert.equal(stored.request,'Build a search form.');
+  assert.equal(writes,1);
+  workspace.once('dialog',d=>d.accept());
+  await panel.getByRole('button',{name:'Open',exact:true}).click();
+  await wait(panel.getByText('Selected: Browser project',{exact:true}));
+  await panel.getByRole('button',{name:'Review inbox',exact:true}).click();
+  await wait(panel.getByRole('button',{name:'Approve revision'}));
+  for(const decision of ['Approve revision','Reject revision']){
+    workspace.once('dialog',d=>d.accept('Browser review'));
+    await panel.getByRole('button',{name:decision}).click();
+    await wait(panel.getByText('Decision recorded for revision '+stored.version,{exact:true}));
+  }
+  assert.deepEqual(decisions.map(d=>d.decision),['APPROVED','REJECTED']);
+  await workspace.close();
   const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const m=await mobile.newPage();
   m.on('pageerror',e=>errors.push(e.message));
