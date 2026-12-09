@@ -20,6 +20,15 @@ class ProjectRepositoryIntegrationTest {
   try(var c=ds.getConnection();var q=c.createStatement();var r=q.executeQuery("SELECT count(*) FROM briefready.briefready_schema_history WHERE version=1")){
    assertTrue(r.next());assertEquals(1,r.getInt(1));
   }
+  var config=new com.zaxxer.hikari.HikariConfig();
+  config.setDataSource(ds);config.setMaximumPoolSize(2);config.setMinimumIdle(0);config.setConnectionTimeout(1000);
+  try(var pool=new com.zaxxer.hikari.HikariDataSource(config)){
+   try(var first=pool.getConnection();var second=pool.getConnection()){
+    assertThrows(java.sql.SQLTransientConnectionException.class,()->{try(var excess=pool.getConnection()){}});
+   }
+   try(var recovered=pool.getConnection()){assertTrue(recovered.isValid(2));}
+   assertTrue(pool.getHikariPoolMXBean().getTotalConnections()<=2);
+  }
   var accounts=new AccountService(ds);
   String email=UUID.randomUUID()+"@example.test";
   accounts.register(email,"integration-password-123");
