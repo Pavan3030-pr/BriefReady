@@ -48,4 +48,13 @@ class DecisionPriorityTest {
             ledger.stream().map(BriefDraft.DecisionItem::id).toList());
         assertTrue(ledger.stream().allMatch(d -> d.status().equals("OPEN") && d.evidence().isEmpty()));
     }
+    @Test
+    void evidenceBackedOpenDecisionPrecedesMissingPeer() {
+        var uncertainty = evidence("Budget is tentative");
+        var ledger = DecisionLedger.build(List.of(), List.of(uncertainty), List.of(), List.of());
+        assertEquals("budget", ledger.getFirst().id());
+        assertTrue(ledger.getFirst().impact().contains("incomplete or uncertain"));
+        assertTrue(ledger.get(1).impact().contains("No confirmed source value"));
+        assertEquals(List.of(uncertainty), ledger.getFirst().evidence());
+    }
 }
