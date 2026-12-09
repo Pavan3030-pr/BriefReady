@@ -37,6 +37,26 @@ class ProjectRepositoryIntegrationTest {
    assertEquals(persisted,initialHistory.get(0));
    assertTrue(repo.find(other,atomic.id()).isEmpty());
   } finally {repo.delete(owner,atomic.id(),atomic.version());}
+  var concurrent=repo.create(owner,"Concurrent project");
+  try {
+   var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+   try {
+    var ready=new java.util.concurrent.CountDownLatch(2);
+    var start=new java.util.concurrent.CountDownLatch(1);
+    java.util.concurrent.Callable<Boolean> write=()->{
+     ready.countDown();
+     if(!start.await(10,java.util.concurrent.TimeUnit.SECONDS))throw new IllegalStateException("Start timeout");
+     return repo.update(owner,concurrent.id(),concurrent.version(),"Concurrent update","Request","",false,"").isPresent();
+    };
+    var first=pool.submit(write);var second=pool.submit(write);
+    assertTrue(ready.await(10,java.util.concurrent.TimeUnit.SECONDS));start.countDown();
+    assertNotEquals(first.get(30,java.util.concurrent.TimeUnit.SECONDS),second.get(30,java.util.concurrent.TimeUnit.SECONDS));
+    var current=repo.find(owner,concurrent.id()).orElseThrow();
+    assertEquals(concurrent.version()+1,current.version());
+    assertEquals(2,repo.history(owner,concurrent.id(),10,0).size());
+    assertThrows(IllegalArgumentException.class,()->repo.delete(owner,concurrent.id(),-1));
+   } finally {pool.shutdownNow();}
+  } finally {var current=repo.find(owner,concurrent.id()).orElseThrow();repo.delete(owner,current.id(),current.version());}
   var p=repo.create(owner,"Integration project");
   try {
    assertTrue(repo.find(other,p.id()).isEmpty());
