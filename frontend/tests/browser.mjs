@@ -391,7 +391,7 @@ try{
     assert.ok(await modal.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight}));
     await workspace.screenshot({path:'test-results/authenticated-dialog-'+width+'.png'});
     if(width===1440){
-      await workspace.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+      await workspace.evaluate(await readFile(require.resolve('axe-core/axe.min.js'),'utf8'));
       const result=await workspace.evaluate(async()=>await window.axe.run(document.querySelector('.workspace-dialog'),{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
       assert.deepEqual(result.violations.map(v=>v.id),[],'Authenticated dialog accessibility');
     }
