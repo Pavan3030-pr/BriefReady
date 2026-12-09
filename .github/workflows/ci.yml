@@ -75,7 +75,9 @@ jobs:
           context: .
           load: true
           tags: briefready:ci
-          cache-from: type=gha,scope=briefready-ci
+          cache-from: |
+            type=gha,scope=briefready-ci
+            type=gha,scope=briefready-security
           cache-to: type=gha,scope=briefready-ci,mode=max,ignore-error=true
       - name: Verify non-root container and API
         run: |
