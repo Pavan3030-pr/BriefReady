@@ -62,7 +62,23 @@ final class DecisionLedger {
             items.add(new BriefDraft.DecisionItem("dependency-"+s.source()+"-"+s.start(),"Delivery dependency","OPEN","HIGH",
                 "A prerequisite may block sequencing or delivery.","Who owns this dependency, when will it be satisfied, and what evidence will establish completion?",List.of(s.evidence(s.quote()))));
         }
+        // Stable ordering: contradictions first, then open blockers, then recorded decisions.
+        items.sort(Comparator.comparingInt(DecisionLedger::decisionRank));
         return List.copyOf(items);
+    }
+    static int decisionRank(BriefDraft.DecisionItem item){
+        int status=switch(item.status()){
+            case "CONFLICT" -> 0;
+            case "OPEN" -> 10;
+            case "RECORDED" -> 20;
+            default -> 30;
+        };
+        int priority=switch(item.priority()){
+            case "CRITICAL" -> 0;
+            case "HIGH" -> 1;
+            default -> 2;
+        };
+        return status+priority;
     }
     static boolean matches(Definition d,String quote){
         if(NON_COMMITMENT.matcher(quote).find())return false;
