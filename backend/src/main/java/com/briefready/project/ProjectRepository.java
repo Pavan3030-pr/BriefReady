@@ -76,6 +76,18 @@ public final class ProjectRepository {
         }
     }
 
+    public List<Project> history(UUID owner, UUID id, int limit, int offset) throws SQLException {
+        if(limit<1 || limit>50 || offset<0 || offset>100000) throw new IllegalArgumentException("Invalid page");
+        try(var c=dataSource.getConnection();var s=c.prepareStatement("""
+            SELECT v.project_id AS id,v.name,v.request_text,v.clarification,v.archived,v.version,v.updated_at,v.review_state
+            FROM briefready_project_versions v JOIN briefready_projects p ON p.id=v.project_id
+            WHERE p.owner_id=? AND p.id=? ORDER BY v.version DESC LIMIT ? OFFSET ?
+            """)){
+            s.setObject(1,owner);s.setObject(2,id);s.setInt(3,limit);s.setInt(4,offset);
+            try(var r=s.executeQuery()){var result=new ArrayList<Project>();while(r.next())result.add(read(r));return List.copyOf(result);}
+        }
+    }
+
     public boolean delete(UUID owner, UUID id, long expectedVersion) throws SQLException {
         try (Connection c = dataSource.getConnection();
              PreparedStatement s = c.prepareStatement("DELETE FROM briefready_projects WHERE owner_id=? AND id=? AND version=?")) {

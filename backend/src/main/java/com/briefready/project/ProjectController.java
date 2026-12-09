@@ -41,6 +41,12 @@ public class ProjectController {
         UUID owner=accounts.authenticate(key!=null&&key.startsWith("Bearer ")?key.substring(7):null); return repository.update(owner,id,body.version(),body.name(),body.request(),body.clarification(),body.archived(),body.reviewState()==null?"":body.reviewState())
             .orElseThrow(()->new ResponseStatusException(HttpStatus.CONFLICT,"Project unavailable or changed"));
     }
+    @GetMapping("/{id}/history")
+    public List<ProjectRepository.Project> history(@RequestHeader(value="Authorization",required=false) String key,@PathVariable UUID id,
+        @RequestParam(defaultValue="10") int limit,@RequestParam(defaultValue="0") int offset) throws SQLException {
+        UUID owner=accounts.authenticate(key!=null&&key.startsWith("Bearer ")?key.substring(7):null);
+        return repository.history(owner,id,limit,offset);
+    }
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@RequestHeader(value="Authorization",required=false) String key,@PathVariable UUID id,@RequestParam long version) throws SQLException {

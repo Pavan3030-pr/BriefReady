@@ -39,7 +39,15 @@ class ProjectRepositoryIntegrationTest {
    var archived=repo.update(owner,p.id(),saved.version(),saved.name(),saved.request(),saved.clarification(),true,saved.reviewState()).orElseThrow();
    assertTrue(repo.list(owner,false,50,0).isEmpty());
    assertEquals(archived.id(),repo.list(owner,true,50,0).get(0).id());
+   var history=repo.history(owner,p.id(),10,0);
+   assertEquals(3,history.size());
+   assertEquals(archived.version(),history.get(0).version());
+   assertEquals("Request",history.get(1).request());
+   assertEquals("",history.get(2).request());
+   assertTrue(repo.history(other,p.id(),10,0).isEmpty());
+   assertEquals(saved.version(),repo.history(owner,p.id(),1,1).get(0).version());
    assertTrue(repo.delete(owner,p.id(),archived.version()));
+   assertTrue(repo.history(owner,p.id(),10,0).isEmpty());
    assertTrue(repo.find(owner,p.id()).isEmpty());
   } finally {var remaining=repo.find(owner,p.id());if(remaining.isPresent())repo.delete(owner,p.id(),remaining.get().version());}
  }

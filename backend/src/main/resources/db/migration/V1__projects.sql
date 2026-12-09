@@ -22,3 +22,21 @@ CREATE TABLE IF NOT EXISTS briefready_sessions (
  expires_at TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS briefready_sessions_account_idx ON briefready_sessions(account_id);
+
+CREATE TABLE IF NOT EXISTS briefready_project_versions (
+ project_id UUID NOT NULL REFERENCES briefready_projects(id) ON DELETE CASCADE,
+ version BIGINT NOT NULL, name VARCHAR(120) NOT NULL, request_text TEXT NOT NULL,
+ clarification TEXT NOT NULL, archived BOOLEAN NOT NULL, updated_at TIMESTAMPTZ NOT NULL,
+ review_state TEXT NOT NULL, PRIMARY KEY(project_id,version)
+);
+CREATE OR REPLACE FUNCTION briefready_capture_version() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ INSERT INTO briefready_project_versions VALUES (NEW.id,NEW.version,NEW.name,NEW.request_text,NEW.clarification,NEW.archived,NEW.updated_at,NEW.review_state)
+ ON CONFLICT DO NOTHING;
+ RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS briefready_version_capture ON briefready_projects;
+CREATE TRIGGER briefready_version_capture AFTER INSERT OR UPDATE ON briefready_projects
+ FOR EACH ROW EXECUTE FUNCTION briefready_capture_version();
+INSERT INTO briefready_project_versions SELECT id,version,name,request_text,clarification,archived,updated_at,review_state FROM briefready_projects ON CONFLICT DO NOTHING;
