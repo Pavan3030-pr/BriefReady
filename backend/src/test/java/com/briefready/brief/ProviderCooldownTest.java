@@ -58,6 +58,21 @@ class ProviderCooldownTest {
         gate.abandoned(old);gate.succeeded(old);assertTrue(gate.admit().isEmpty());
         gate.succeeded(current);assertTrue(gate.admit().isPresent());
     }
+    @Test void repeatedOutagesRecoverWithoutRetainingOldAdmissions(){
+        var clock=new AtomicLong();
+        var gate=new ProviderCooldown(Duration.ofSeconds(30),clock::get);
+        for(int i=0;i<5;i++){
+            var old=gate.admit().orElseThrow();
+            gate.failed(old);
+            assertTrue(gate.admit().isEmpty());
+            clock.addAndGet(Duration.ofSeconds(30).toNanos());
+            var probe=gate.admit().orElseThrow();
+            assertTrue(gate.admit().isEmpty());
+            gate.succeeded(probe);
+            gate.failed(old);
+            assertTrue(gate.admit().isPresent());
+        }
+    }
     @Test void foreignAdmissionCannotAffectGate(){
         var gate=new ProviderCooldown(Duration.ofSeconds(30),()->0L);
         var other=new ProviderCooldown(Duration.ofSeconds(30),()->0L);

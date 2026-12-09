@@ -272,7 +272,13 @@
     "source": "The site must have at least 8 sections. The site must have at most 6 sections.",
     "confirmed": [],
     "deliverables": [],
-    "minConflicts": 1
+    "minConflicts": 1,
+    "criticalConflictPairs": [
+      [
+        "The site must have at least 8 sections.",
+        "The site must have at most 6 sections."
+      ]
+    ]
   },
   {
     "id": "qa-boundary",
@@ -294,7 +300,13 @@
     "source": "The worker must complete within 30 seconds. The worker must complete in at least 1 minute.",
     "confirmed": [],
     "deliverables": [],
-    "minConflicts": 1
+    "minConflicts": 1,
+    "criticalConflictPairs": [
+      [
+        "The worker must complete within 30 seconds.",
+        "The worker must complete in at least 1 minute."
+      ]
+    ]
   },
   {
     "id": "qa-duration-equivalent",
@@ -344,7 +356,13 @@
     "minConflicts": 1,
     "decision": {
       "budget": "CONFLICT"
-    }
+    },
+    "criticalConflictPairs": [
+      [
+        "Budget: USD 1500",
+        "Budget: USD 1600"
+      ]
+    ]
   },
   {
     "id": "qa-invalid-named-date",
@@ -570,6 +588,12 @@
     "minConflicts": 1,
     "resolutionIssueContains": [
       "No conflicting statement was retired"
+    ],
+    "criticalConflictPairs": [
+      [
+        "The site must include login.",
+        "The site must not include login."
+      ]
     ]
   },
   {
@@ -691,7 +715,13 @@
     "questionContains": [
       "responsible for content"
     ],
-    "gate": "NEEDS_CLARIFICATION"
+    "gate": "NEEDS_CLARIFICATION",
+    "criticalConflictPairs": [
+      [
+        "The client must be the sole provider of content.",
+        "The developer must supply the content."
+      ]
+    ]
   },
   {
     "id": "r1-shared-ownership",
@@ -735,7 +765,13 @@
     "questionContains": [
       "Which milestone must happen first"
     ],
-    "gate": "NEEDS_CLARIFICATION"
+    "gate": "NEEDS_CLARIFICATION",
+    "criticalConflictPairs": [
+      [
+        "Testing must occur before deployment.",
+        "Deployment must happen before testing."
+      ]
+    ]
   },
   {
     "id": "r1-order-equivalent",

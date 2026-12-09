@@ -138,7 +138,14 @@ def evaluate(base, cases, ai=False):
         found_issues={x["quote"] for x in draft["ambiguities"]}
         critical["ambiguities"][0]+=len(expected_issues & found_issues)
         critical["ambiguities"][1]+=len(expected_issues)
-        if case.get("minConflicts",0)>0:
+        if "criticalConflictPairs" in case:
+            expected_pairs={tuple(sorted(pair)) for pair in case["criticalConflictPairs"]}
+            actual_pairs={tuple(sorted((c["first"]["quote"],c["second"]["quote"]))) for c in draft["conflicts"]}
+            critical["conflicts"][0]+=len(expected_pairs & actual_pairs)
+            critical["conflicts"][1]+=len(expected_pairs)
+            if not expected_pairs <= actual_pairs:
+                errors.append(f"Missing exact conflict witnesses: {expected_pairs-actual_pairs!r}")
+        elif case.get("minConflicts",0)>0:
             critical["conflicts"][0]+=min(len(draft["conflicts"]),case["minConflicts"])
             critical["conflicts"][1]+=case["minConflicts"]
         for key,status in case.get("decision",{}).items():

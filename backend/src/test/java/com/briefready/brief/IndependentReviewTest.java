@@ -20,6 +20,15 @@ class IndependentReviewTest {
         assertEquals(no,result.labels().get(1));
         assertEquals(no,AiReviewClient.intersect(b,a).labels().get(1));
     }
+    @Test void contradictoryPassesCannotPromoteDisputedScope(){
+        var yes=new AiReviewClient.Label(true,true);
+        var no=new AiReviewClient.Label(false,false);
+        var a=new AiReviewClient.Review(Map.of(0,yes,1,no),List.of());
+        var b=new AiReviewClient.Review(Map.of(0,no,1,yes),List.of());
+        var result=AiReviewClient.intersect(a,b);
+        assertEquals(no,result.labels().get(0));
+        assertEquals(no,result.labels().get(1));
+    }
     @Test void conflictsFromEitherIndependentPassRemainVisible(){
         var yes=new AiReviewClient.Label(true,true);
         var labels=Map.of(0,yes,1,yes);
