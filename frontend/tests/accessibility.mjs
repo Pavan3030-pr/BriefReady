@@ -106,6 +106,11 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
       await assertReflow(page,name+' workspace overflow at '+width);
     }
     await audit(page,name,'320px workspace');
+    assert.equal(await nav.evaluate(el=>getComputedStyle(el).display),'grid');
+    for(const button of await nav.getByRole('button').all()){
+      const dimensions=await button.boundingBox();
+      assert.ok(dimensions&&dimensions.height>=40&&dimensions.width>=100,name+' mobile navigation target size');
+    }
     await page.screenshot({path:'test-results/accessibility-'+name+'-320.png',fullPage:true});
     await page.getByRole('link',{name:'Home',exact:true}).click();
     await wait(page.getByRole('heading',{name:'Review client requests.'}));

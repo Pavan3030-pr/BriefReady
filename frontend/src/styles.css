@@ -344,9 +344,9 @@ mark { background: #f2d99a; color: var(--ink); padding: 1px 0; }
 .workspace-heading { margin-bottom: 16px; }
 .workspace-heading h1 { font-size: 28px; }
 .workspace-layout { grid-template-columns: minmax(290px,340px) minmax(0,1fr); }
-.source-panel { align-self: start; border-bottom: 1px solid var(--line); }
+.source-panel { align-self: stretch; border-bottom: 0; }
 .review-panel { min-height: 0; }
-.review-body { min-height: 340px; }
+.review-body { min-height: 0; }
 .source-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .source-summary strong { font-size: 14px; font-weight: 650; }
 .source-summary p { margin-top: 4px; }
@@ -358,9 +358,12 @@ mark { background: #f2d99a; color: var(--ink); padding: 1px 0; }
 .source-unanswered { font-size: 13px; color: var(--muted); }
 .source-reading-note { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
 .source-link[aria-pressed="true"] { background: var(--accent-soft); border-radius: 3px; padding: 4px 6px; text-decoration: none; }
-.section-total { color: var(--muted); font-weight: 500; font-size: 14px; margin-left: 6px; font-variant-numeric: tabular-nums; }
 .finding-text { font-weight: 500; }
 .finding-body { max-width: 77ch; }
+.has-review .review-content { padding-bottom: 4px; }
+.has-review .review-tabs { align-self: stretch; }
+.has-review .source-preview { margin-top: 16px; }
+.has-review .review-foot { min-height: 44px; }
 .gate-summary { padding: 13px 22px; }
 .gate-summary h3 { font-size: 19px; }
 .gate-count strong { font-size: 25px; }
@@ -383,8 +386,22 @@ mark { background: #f2d99a; color: var(--ink); padding: 1px 0; }
 }
 @media(max-width:760px) {
   .workspace-layout { grid-template-columns: minmax(0,1fr); }
-  .source-preview { gap: 12px; margin-top: 12px; }
-  .source-reading-text { max-height: 115px; padding: 10px; font-size: 13px; }
+  .source-panel { border-bottom: 1px solid var(--line); }
+  .has-review .source-compact { padding: 12px 14px; }
+  .has-review .source-preview { gap: 10px; margin-top: 12px; }
+  .source-reading-text { max-height: 96px; padding: 9px 10px; font-size: 13px; }
+  .source-preview h3 { margin-bottom: 5px; }
+  .has-review .evidence-inspector { margin-bottom: 12px; padding: 11px; }
+  .has-review .evidence-inspector p:not(.tiny) { max-height: 160px; font-size: 13px; }
+  .workspace-breadcrumb { display: none; }
+  .has-review .review-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px; padding: 8px; }
+  .has-review .review-tabs button { min-height: 40px; padding: 7px 8px; }
+  .has-review .review-nav-label { flex: 1; }
+  .has-review .review-tabs button.selected { box-shadow: inset 2px 0 var(--accent); }
+  .has-review .section-heading { padding-top: 12px; padding-bottom: 10px; }
+  .has-review .finding { padding-top: 13px; padding-bottom: 13px; }
+  .has-review .review-heading { padding: 12px 14px; }
+  .has-review .gate-summary { gap: 10px; }
   .source-reading-note { display: none; }
   .review-body { min-height: 0; }
   .gate-summary { padding: 13px 14px; }

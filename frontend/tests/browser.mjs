@@ -317,6 +317,15 @@ try{
   assert.equal(await m.getByRole('region',{name:'Source evidence'}).locator('mark').textContent(),'We need a dashboard.');
   await noOverflow(m);
   await m.screenshot({path:'test-results/workspace-mobile.png',fullPage:true});
+  // The narrow layout keeps all seven destinations visible in a compact grid.
+  const nav=m.getByRole('navigation',{name:'Review sections'});
+  assert.equal(await nav.getByRole('button').count(),7);
+  assert.equal(await nav.evaluate(el=>getComputedStyle(el).display),'grid');
+  assert.ok(await nav.evaluate(el=>el.getBoundingClientRect().height<=190),'Mobile review navigation exceeds its four-row density budget');
+  assert.equal(await m.getByRole('region',{name:'Client answers preview'}).count(),0);
+  await m.setViewportSize({width:320,height:780});
+  await noOverflow(m);
+  await m.setViewportSize({width:390,height:844});
   await m.getByText('Export options',{exact:true}).click();
   await wait(m.getByRole('button',{name:'Download',exact:true}));
   await noOverflow(m);
