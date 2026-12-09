@@ -54,3 +54,8 @@ CREATE TABLE IF NOT EXISTS briefready_approvals (
  decided_at TIMESTAMPTZ NOT NULL DEFAULT now(),
  PRIMARY KEY(project_id,version,reviewer_id)
 );
+
+-- Support session expiry cleanup and reviewer inbox lookup without full scans.
+CREATE INDEX IF NOT EXISTS briefready_sessions_expiry_idx ON briefready_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS briefready_reviewers_account_idx ON briefready_reviewers(account_id,project_id);
+CREATE INDEX IF NOT EXISTS briefready_approvals_history_idx ON briefready_approvals(project_id,version DESC,decided_at DESC);

@@ -1,4 +1,4 @@
-import {useState,useRef,useEffect} from 'react';
+import {useState,useRef,useEffect,useMemo} from 'react';
 import {projectApi,accountApi,type Project} from './projects';
 
 function readiness(p:Project):string {
@@ -20,7 +20,8 @@ export function ProjectWorkspace({request,clarification,reviewState,onOpen,disab
  const blocked=busy||disabled;
  const [autosave,setAutosave]=useState(false);
  useEffect(()=>{if(!autosave||!connected||!active||active.archived||blocked|| (active.request===request&&active.clarification===clarification&&active.reviewState===reviewState))return;const timer=setTimeout(()=>{void run(async()=>{try{const next=await update(active,{request,clarification,reviewState});setActive(next);setItems(old=>old.map(p=>p.id===next.id?next:p));setMessage('Autosaved.')}catch(e){setAutosave(false);throw e}})},1800);return()=>clearTimeout(timer)},[autosave,connected,active,blocked,request,clarification,reviewState]);
- const visible=items.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):b.updatedAt.localeCompare(a.updatedAt));
+ const visible=useMemo(()=>items.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):b.updatedAt.localeCompare(a.updatedAt)),[items,query,sort]);
+ const readinessById=useMemo(()=>new Map(items.map(p=>[p.id,readiness(p)])),[items]);
  return <details className="checkpoint-panel project-workspace"><summary>Saved projects</summary>
  <p className="tiny muted">Private workspace. Saving stores your source and review state. Only explicitly added reviewers can access shared revisions.</p>
  {!connected?<form onSubmit={e=>{e.preventDefault();void run(async()=>{const session=await accountApi('login',email,password);if(!session?.token)throw new Error('Login failed');const result=await projectApi<Project[]>(session.token,'?archived=false&limit=50&offset=0');setKey(session.token);setPassword('');setItems(result);setMore(result.length===50);setConnected(true)})}}>
@@ -37,7 +38,7 @@ export function ProjectWorkspace({request,clarification,reviewState,onOpen,disab
  <label htmlFor="project-search">Search current page</label><input id="project-search" value={query} onChange={e=>setQuery(e.target.value)}/>
  <label htmlFor="project-sort">Sort current page</label><select id="project-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Recently updated</option><option value="name">Name</option></select>
  {visible.length===0&&<p>No matching projects.</p>}
- {visible.map(p=><article className="finding project-card" key={p.id}><div className="finding-body"><strong>{p.name}</strong><p className="tiny muted">Revision {p.version} · {p.request.trim()?'Source saved':'Empty source'}</p><p className="tiny">{readiness(p)}</p>
+ {visible.map(p=><article className="finding project-card" key={p.id}><div className="finding-body"><strong>{p.name}</strong><p className="tiny muted">Revision {p.version} · {p.request.trim()?'Source saved':'Empty source'}</p><p className="tiny">{readinessById.get(p.id)}</p>
  <button className="button secondary small" disabled={blocked} onClick={()=>void run(async()=>{const fresh=await projectApi<Project>(key,'/'+p.id);if(!window.confirm('Replace current editor source? Unsaved changes will be replaced by the saved project.'))return;setAutosave(false);onOpen(fresh);setActive(fresh)})}>Open</button>
  <button className="button secondary small" disabled={blocked} onClick={()=>void run(async()=>{setMembers(await projectApi<typeof members>(key,'/'+p.id+'/members'));setVotes(await projectApi<typeof votes>(key,'/'+p.id+'/decisions'));setSharing(p.id)})}>Reviewers and decisions</button>
  {sharing===p.id&&<div className="project-subpanel"><button className="button secondary small" disabled={blocked} onClick={()=>{const email=window.prompt('Registered reviewer email');if(email)void run(async()=>{await projectApi<void>(key,'/'+p.id+'/members','POST',{email});setMembers(await projectApi<typeof members>(key,'/'+p.id+'/members'))})}}>Add reviewer</button>{members.map(m=><p key={m.id}>{m.email} <button className="button secondary small" disabled={blocked} onClick={()=>void run(async()=>{await projectApi<void>(key,'/'+p.id+'/members/'+m.id,'DELETE');setMembers(await projectApi<typeof members>(key,'/'+p.id+'/members'))})}>Revoke</button></p>)}{votes.map(v=><p key={v.version+v.reviewerId}>Revision {v.version}: {v.decision} ({v.version===p.version?'current revision':'historical'}) — {v.comment}</p>)}</div>}
