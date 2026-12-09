@@ -79,7 +79,7 @@ function formatDraft(d:BriefDraft,checked:number[],dirty:boolean){
  'Original request\n'+d.originalRequest,...(d.clarification?['Client clarification\n'+d.clarification]:[]),
  'Confirmed requirement candidates\n'+evidence(confirmed),'Reviewer-proposed requirements (unverified)\n'+evidence(proposed),'Ambiguities\n'+evidence(d.ambiguities),
  'Potential conflicts\n'+list(d.conflicts.map(i=>i.question+'\n  '+evidenceText(i.first)+'\n  '+evidenceText(i.second))),
- 'Missing decisions\n'+list(d.missingDecisions),'Decision ledger\n'+list(d.decisionLedger.map(x=>x.priority+' / '+x.status+' — '+x.title+'\n  Impact: '+x.impact+'\n  Question: '+x.question+(x.evidence.length?'\n  Evidence: '+x.evidence.map(evidenceText).join('; '):''))),
+ 'Missing decisions\n'+list(d.missingDecisions),'Decision ledger\n'+list(d.decisionLedger.map(x=>x.priority+' / '+x.status+' — '+x.title+'\n  '+decisionRiskText(x)+'\n  Impact: '+x.impact+'\n  Question: '+x.question+(x.evidence.length?'\n  Evidence: '+x.evidence.map(evidenceText).join('; '):''))),
  'Confirmed deliverables\n'+list(grounded.map(deliverableLine)),'Reviewer-proposed deliverables (unverified)\n'+list(proposedDeliverables.map(deliverableLine)),
  'Suggested acceptance checks (client approval required)\n'+list(d.acceptanceChecks.map(x=>x.deliverable.quote+'\n  '+x.suggestedCheck+'\n  '+x.applicability+(x.linkedCriterion?'\n  Client-stated criterion: '+evidenceText(x.linkedCriterion):''))),'Client questions\n'+list(d.clientQuestions),
  'Resolved ambiguities (human linked)\n'+list(d.resolvedAmbiguities.map(x=>evidenceText(x.original)+'\n  Answer: '+evidenceText(x.answer))),
@@ -98,6 +98,12 @@ function editableRtf(text:string){
   return n>126?'\\u'+(n>32767?n-65536:n)+'?':ch;
  }).join('');
  return '{\\rtf1\\ansi\\uc1\\deff0{\\fonttbl{\\f0 Arial;}}\\paperw11907\\paperh16840\\margl1020\\margr1020\\margt1020\\margb1020\\fs22\\pard\\sa100 '+encoded+'\\par}';
+}
+function decisionRiskText(decision:BriefDraft['decisionLedger'][number]){
+ const risk=decision as typeof decision & {riskScore?:number;riskExplanation?:string};
+ const score=risk.riskScore;
+ if(typeof score!=='number'||!Number.isInteger(score)||score<0||score>100)return 'Risk score unavailable for this review.';
+ return 'Risk score: '+score+'/100 (heuristic triage score, not a probability)'+(risk.riskExplanation?'\n  Risk explanation: '+risk.riskExplanation:'');
 }
 function DecisionRisk({decision}:{decision:BriefDraft['decisionLedger'][number]}){
  const risk=decision as typeof decision & {riskScore?:number;riskExplanation?:string};
