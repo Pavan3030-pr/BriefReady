@@ -10,3 +10,5 @@ CREATE TABLE IF NOT EXISTS briefready_projects (
 );
 CREATE INDEX IF NOT EXISTS briefready_projects_owner_updated_idx
  ON briefready_projects (owner_id, archived, updated_at DESC, id);
+
+ALTER TABLE briefready_projects ADD COLUMN IF NOT EXISTS review_state TEXT NOT NULL DEFAULT '' CHECK (length(review_state) <= 500000);
