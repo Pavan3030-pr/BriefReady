@@ -58,6 +58,19 @@ jobs:
           Path("production-performance.json").write_text(json.dumps(report, indent=2)+"\n")
           print(json.dumps(report))
           PY
+      - name: Verify live workspace authentication boundary
+        run: |
+          python3 - <<'PY'
+          import os, urllib.request, urllib.error
+          base = os.environ["BRIEFREADY_URL"]
+          for path in ("/api/v1/projects", "/api/v1/projects/review-inbox"):
+              try:
+                  urllib.request.urlopen(base + path, timeout=30)
+                  raise AssertionError("Unauthenticated workspace access succeeded")
+              except urllib.error.HTTPError as e:
+                  assert e.code in (401, 403), (path, e.code)
+          print("PASS: workspace routes enabled and authentication enforced")
+          PY
       - name: Verify live AI on synthetic cases
         run: python3 scripts/evaluate_briefs.py "$BRIEFREADY_URL" --live-ai --output live-evaluation-results.json
       - uses: actions/upload-artifact@v4
