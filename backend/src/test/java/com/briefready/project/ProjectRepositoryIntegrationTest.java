@@ -15,6 +15,15 @@ class ProjectRepositoryIntegrationTest {
   try(var in=getClass().getResourceAsStream("/db/migration/V1__projects.sql");var c=ds.getConnection();var s=c.createStatement()){
    s.execute(new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
   }
+  var accounts=new AccountService(ds);
+  String email=UUID.randomUUID()+"@example.test";
+  accounts.register(email,"integration-password-123");
+  String token=accounts.login(email,"integration-password-123");
+  UUID account=accounts.authenticate(token);
+  assertNotNull(account);
+  accounts.logout(token);
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.authenticate(token));
+  try(var c=ds.getConnection();var q=c.prepareStatement("DELETE FROM briefready_accounts WHERE id=?")){q.setObject(1,account);q.executeUpdate();}
   var repo=new ProjectRepository(ds);
   var owner=UUID.randomUUID();var other=UUID.randomUUID();
   var p=repo.create(owner,"Integration project");
