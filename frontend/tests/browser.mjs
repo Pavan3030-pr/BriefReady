@@ -335,7 +335,7 @@ try{
   let stored=null, writes=0, decisions=[];
   const id='11111111-1111-4111-8111-111111111111';
   await workspace.route('**/api/v1/accounts/**',route=>route.fulfill({json:{token:'test-session'}}));
-  await workspace.route('**/api/v1/projects**',async route=>{
+  await workspace.route(/\/api\/v1\/projects(?:[/?]|$)/,async route=>{
     const req=route.request(),url=new URL(req.url()),method=req.method(),suffix=url.pathname.split('/projects')[1];
     assert.equal(req.headers().authorization,'Bearer test-session');
     if(suffix==='/review-inbox')return route.fulfill({json:stored?[{...stored,projectId:id}]:[]});
