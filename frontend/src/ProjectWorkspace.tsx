@@ -1,5 +1,5 @@
 import {useState,useRef,useEffect,useMemo} from 'react';
-import {projectApi,accountApi,type Project} from './projects';
+import {projectApi,accountApi,rotatePassword,type Project} from './projects';
 
 function ReviewSummary({project}:{project:Pick<Project,'request'|'clarification'|'reviewState'>}){
  try {
@@ -28,9 +28,11 @@ export function ProjectWorkspace({request,clarification,reviewState,onOpen,disab
  const dialogTrigger=useRef<HTMLElement|null>(null);
  function ask(spec:NonNullable<typeof dialog>){dialogTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setDialogValue(spec.initial??'');setDialog(spec)}
  useEffect(()=>{const el=dialogRef.current;if(dialog&&el&&!el.open)el.showModal();else if(!dialog&&el?.open){el.close();dialogTrigger.current?.focus()}},[dialog]);
+ const [securityOpen,setSecurityOpen]=useState(false),[currentPassword,setCurrentPassword]=useState(''),[newPassword,setNewPassword]=useState(''),[confirmPassword,setConfirmPassword]=useState('');
  const lock=useRef(false);
  const [email,setEmail]=useState(''),[password,setPassword]=useState('');
  async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await action()}catch(e){setMessage(e instanceof Error?e.message:'Project operation failed.')}finally{lock.current=false;setBusy(false)}}
+ function clearSession(){setAutosave(false);setConnected(false);setKey('');setItems([]);setInbox([]);setMembers([]);setVotes([]);setSharing('');setHistory([]);setHistoryId('');setActive(null);setName('');setQuery('');setArchived(false);setPage(0);setMore(false);setPassword('');setSecurityOpen(false);setCurrentPassword('');setNewPassword('');setConfirmPassword('');}
  async function refresh(a=archived,p=page){const result=await projectApi<Project[]>(key,'?archived='+a+'&limit=50&offset='+(p*50));setItems(result);setMore(result.length===50);setPage(p)}
  async function update(p:Project,changes:Partial<Pick<Project,'name'|'request'|'clarification'|'archived'|'reviewState'>>){return projectApi<Project>(key,'/'+p.id,'PUT',{name:p.name,request:p.request,clarification:p.clarification,archived:p.archived,version:p.version,reviewState:p.reviewState,...changes})}
  const blocked=busy||disabled;
@@ -47,7 +49,15 @@ export function ProjectWorkspace({request,clarification,reviewState,onOpen,disab
  {!connected?<form onSubmit={e=>{e.preventDefault();void run(async()=>{const session=await accountApi('login',email,password);if(!session?.token)throw new Error('Login failed');const result=await projectApi<Project[]>(session.token,'?archived=false&limit=50&offset=0');setKey(session.token);setPassword('');setItems(result);setMore(result.length===50);setConnected(true)})}}>
  <label htmlFor="project-email">Email</label><input id="project-email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/><label htmlFor="project-key">Password</label><input id="project-key" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} minLength={12} maxLength={128} required/><button type="button" className="button secondary small" disabled={blocked||!email||password.length<12} onClick={()=>void run(async()=>{await accountApi("register",email,password);setMessage("Registration request completed. Sign in to continue.")})}>Register</button>
  <button className="button secondary small" disabled={blocked||!email||password.length<12}>Sign in</button></form>:<>
- <button className="button secondary small" disabled={blocked} onClick={()=>void run(async()=>{await accountApi('logout','','',key);setAutosave(false);setConnected(false);setKey('');setItems([]);setInbox([]);setMembers([]);setVotes([]);setSharing('');setHistory([]);setHistoryId('');setActive(null);setName('');setQuery('');setArchived(false);setPage(0);setMessage('')})}>Sign out</button>
+ <button className="button secondary small" disabled={blocked} onClick={()=>void run(async()=>{await accountApi('logout','','',key);clearSession();setMessage('')})}>Sign out</button>
+ <button type="button" className="button secondary small" disabled={blocked} aria-expanded={securityOpen} onClick={()=>{setSecurityOpen(!securityOpen);setCurrentPassword('');setNewPassword('');setConfirmPassword('')}}>Account security</button>
+ {securityOpen&&<form onSubmit={e=>{e.preventDefault();if(newPassword!==confirmPassword||newPassword===currentPassword)return;void run(async()=>{await rotatePassword(key,currentPassword,newPassword);clearSession();setMessage('Password changed. Sign in with your new password.')})}}>
+ <p>Changing your password signs you out of all sessions.</p>
+ <label htmlFor="security-current">Current password</label><input id="security-current" type="password" autoComplete="current-password" required minLength={12} maxLength={128} value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/>
+ <label htmlFor="security-new">New password</label><input id="security-new" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={newPassword} onChange={e=>setNewPassword(e.target.value)}/>
+ <label htmlFor="security-confirm">Confirm new password</label><input id="security-confirm" type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/>
+ {confirmPassword&&confirmPassword!==newPassword&&<p role="status">Passwords do not match.</p>}
+ <button className="button secondary small" disabled={blocked||currentPassword.length<12||newPassword.length<12||newPassword!==confirmPassword||newPassword===currentPassword}>Change password</button></form>}
  <button className="button secondary small" disabled={blocked} onClick={()=>void run(async()=>{setInbox(await projectApi<typeof inbox>(key,'/review-inbox'))})}>Review inbox</button>
  {inbox.map(r=><article key={r.projectId} className="finding project-card"><div className="finding-body"><strong>{r.name} · revision {r.version}</strong><p>{r.request}</p><p>{r.clarification}</p><ReviewSummary project={r}/>{(['APPROVED','REJECTED'] as const).map(decision=><button key={decision} className="button secondary small" disabled={blocked} onClick={()=>{ask({title:decision==='APPROVED'?'Approve revision':'Reject revision',description:'Record a decision for revision '+r.version+'.',label:'Review comment (optional)',max:2000,action:comment=>void run(async()=>{await projectApi<void>(key,'/'+r.projectId+'/decisions','POST',{version:r.version,decision,comment});setMessage('Decision recorded for revision '+r.version)})})}}>{decision==='APPROVED'?'Approve revision':'Reject revision'}</button>)}</div></article>)}
  <form onSubmit={e=>{e.preventDefault();void run(async()=>{const saved=await projectApi<Project>(key,'','POST',{name:name.trim(),request,clarification,reviewState});setAutosave(false);if(currentEpoch.current===editorEpoch){setSelectionEpoch(editorEpoch);setActive(saved);}setName('');setArchived(false);await refresh(false,0);setMessage('Project source saved.')})}}>
