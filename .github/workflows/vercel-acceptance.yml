@@ -29,6 +29,7 @@ jobs:
               const start=Date.now();
               const response=await page.goto(url,{waitUntil:'load',timeout:90000});
               assert.equal(response.status(),200);
+              await page.getByRole('link',{name:'Open workspace',exact:true}).click();
               await page.getByRole('textbox',{name:'Original client request'}).waitFor({timeout:30000});
               console.log(url,'editor ready ms',Date.now()-start);
             }
@@ -36,7 +37,7 @@ jobs:
             await page.getByRole('textbox',{name:'Original client request'}).fill('The portal must include a contact form. Make it modern.');
             const buttons=await page.getByRole('button').allTextContents();
             console.log('Buttons:',buttons);
-            const generate=page.getByRole('button',{name:/generate|review request|create brief|analyze/i}).first();
+            const generate=page.getByRole('button',{name:'Generate review',exact:true});
             const result=page.waitForResponse(r=>r.url().includes('/api/v1/briefs')&&r.request().method()==='POST',{timeout:90000});
             await generate.click();
             const response=await result;
@@ -44,6 +45,7 @@ jobs:
             const draft=await response.json();
             assert.ok(draft.confirmedRequirements.length);
             assert.ok(draft.ambiguities.length);
-            console.log('PASS: browser generated source-grounded brief');
+            await page.getByRole('region',{name:'Review results'}).waitFor({timeout:30000});
+            console.log('PASS: browser generated and displayed source-grounded brief');
           } finally {await browser.close();}
           JS
