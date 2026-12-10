@@ -71,6 +71,24 @@ public final class AccountService {
    }catch(SQLException|RuntimeException e){c.rollback();throw e;}
   }
  }
+ public void deleteAccount(String token,String current)throws SQLException{
+  password(current);UUID id=authenticate(token);
+  try(var c=ds.getConnection()){
+   c.setAutoCommit(false);
+   try{
+    try(var q=c.prepareStatement("SELECT salt,password_hash FROM briefready_accounts WHERE id=? FOR UPDATE")){
+     q.setObject(1,id);try(var r=q.executeQuery()){if(!r.next()||!MessageDigest.isEqual(hash(current,r.getBytes(1)),r.getBytes(2)))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);}
+    }
+    try(var q=c.prepareStatement("SELECT 1 FROM briefready_sessions WHERE account_id=? AND token_hash=? AND expires_at>now() FOR UPDATE")){
+     q.setObject(1,id);q.setBytes(2,digest(token));try(var r=q.executeQuery()){if(!r.next())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);}
+    }
+    for(String sql:List.of("DELETE FROM briefready_projects WHERE owner_id=?","DELETE FROM briefready_approvals WHERE reviewer_id=?","DELETE FROM briefready_accounts WHERE id=?")){
+     try(var q=c.prepareStatement(sql)){q.setObject(1,id);q.executeUpdate();}
+    }
+    c.commit();
+   }catch(SQLException|RuntimeException e){c.rollback();throw e;}
+  }
+ }
  public void logout(String token)throws SQLException{
   if(token==null||token.length()!=43)return;
   try(var c=ds.getConnection();var s=c.prepareStatement("DELETE FROM briefready_sessions WHERE token_hash=?")){s.setBytes(1,digest(token));s.executeUpdate();}

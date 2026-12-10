@@ -34,6 +34,13 @@ public class AccountController {
   if(!capacity.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
   try{accounts.changePassword(WorkspaceAuthorization.token(header),change.currentPassword(),change.newPassword());}finally{capacity.release();}
  }
+ public record AccountDeletion(String currentPassword,String confirmation){}
+ @PostMapping("/delete") @ResponseStatus(HttpStatus.NO_CONTENT)
+ public void deleteAccount(@RequestHeader(value="Authorization",required=false) String header,@RequestBody AccountDeletion request)throws SQLException{
+  if(!"DELETE".equals(request.confirmation()))throw new IllegalArgumentException();
+  if(!capacity.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+  try{accounts.deleteAccount(WorkspaceAuthorization.token(header),request.currentPassword());}finally{capacity.release();}
+ }
  @PostMapping("/logout") @ResponseStatus(HttpStatus.NO_CONTENT)
  public void logout(@RequestHeader(value="Authorization",required=false) String header)throws SQLException{accounts.logout(WorkspaceAuthorization.token(header));}
 }

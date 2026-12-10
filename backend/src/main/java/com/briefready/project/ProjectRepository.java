@@ -26,9 +26,9 @@ public final class ProjectRepository {
         try (Connection c = dataSource.getConnection();
              PreparedStatement s = c.prepareStatement("""
                  INSERT INTO briefready_projects (id, owner_id, name, request_text, clarification, review_state)
-                 VALUES (?, ?, ?, ?, ?, ?) RETURNING id,name,request_text,clarification,archived,version,updated_at,review_state
+                 SELECT ?, a.id, ?, ?, ?, ? FROM briefready_accounts a WHERE a.id=? FOR KEY SHARE OF a RETURNING id,name,request_text,clarification,archived,version,updated_at,review_state
                  """)) {
-            s.setObject(1,id); s.setObject(2,owner); s.setString(3,name.strip()); s.setString(4,request); s.setString(5,clarification); s.setString(6,reviewState);
+            s.setObject(1,id); s.setString(2,name.strip()); s.setString(3,request); s.setString(4,clarification); s.setString(5,reviewState); s.setObject(6,owner);
             try (ResultSet r = s.executeQuery()) { if (!r.next()) throw new SQLException("Project creation failed"); return read(r); }
         }
     }

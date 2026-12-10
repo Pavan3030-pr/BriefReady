@@ -48,7 +48,21 @@ class ProjectRepositoryIntegrationTest {
   assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.authenticate(token));
   try(var c=ds.getConnection();var q=c.prepareStatement("DELETE FROM briefready_accounts WHERE id=?")){q.setObject(1,account);q.executeUpdate();}
   var repo=new ProjectRepository(ds);
-  var owner=UUID.randomUUID();var other=UUID.randomUUID();
+  String ownerEmail=UUID.randomUUID()+"@example.test";
+  accounts.register(ownerEmail,"integration-password-123");
+  String ownerToken=accounts.login(ownerEmail,"integration-password-123");
+  var owner=accounts.authenticate(ownerToken);var other=UUID.randomUUID();
+  var disposableEmail=UUID.randomUUID()+"@example.test";
+  accounts.register(disposableEmail,"integration-password-123");
+  var disposableToken=accounts.login(disposableEmail,"integration-password-123");
+  var disposable=accounts.authenticate(disposableToken);
+  var doomed=repo.create(disposable,"Delete account test");
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.deleteAccount(disposableToken,"incorrect-password-123"));
+  assertTrue(repo.find(disposable,doomed.id()).isPresent());
+  accounts.deleteAccount(disposableToken,"integration-password-123");
+  assertTrue(repo.find(disposable,doomed.id()).isEmpty());
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.authenticate(disposableToken));
+  assertThrows(java.sql.SQLException.class,()->repo.create(disposable,"Orphan"));
   var atomic=repo.create(owner,"Atomic project","Initial request","Initial answer","{\"draft\":null}");
   try {
    var persisted=repo.find(owner,atomic.id()).orElseThrow();

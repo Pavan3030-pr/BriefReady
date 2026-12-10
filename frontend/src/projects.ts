@@ -19,3 +19,8 @@ export async function rotatePassword(token:string,currentPassword:string,newPass
  const r=await fetch('/api/v1/accounts/password',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({currentPassword,newPassword}),cache:'no-store',signal:AbortSignal.timeout(35000)});
  if(!r.ok)throw new Error(r.status===429?'Authentication busy. Try again later.':'Password change failed. Check your current password and session.');
 }
+
+export async function deleteAccount(token:string,currentPassword:string):Promise<void>{
+ const r=await fetch('/api/v1/accounts/delete',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({currentPassword,confirmation:'DELETE'}),cache:'no-store',signal:AbortSignal.timeout(35000)});
+ if(!r.ok)throw new Error('Account deletion failed. Check your password and session.');
+}
