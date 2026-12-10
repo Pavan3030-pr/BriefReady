@@ -1,0 +1,39 @@
+name: Refresh documentation screenshots
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/documentation-screenshots.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve verified browser evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 48455731285 -n briefready-browser-evidence -D /tmp/evidence
+          mkdir -p docs/screenshots
+          cp /tmp/evidence/landing-desktop.png docs/screenshots/landing.png
+          cp /tmp/evidence/workspace-desktop.png docs/screenshots/review-result.png
+          cp /tmp/evidence/workspace-mobile.png docs/screenshots/mobile.png
+          cp /tmp/evidence/decision-ledger-desktop.png docs/screenshots/decision-ledger.png
+          cp /tmp/evidence/revision-history-desktop.png docs/screenshots/revision-history.png
+          cp /tmp/evidence/authenticated-dialog-1440.png docs/screenshots/authenticated-dialog.png
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in Path("docs/screenshots").glob("*.png"):
+              assert p.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), p
+          PY
+      - name: Publish verified screenshots
+        run: |
+          git config user.name "Pavan3030-pr"
+          git config user.email "Pavan3030-pr@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet && exit 0
+          git commit -m "docs: publish verified release browser screenshots"
+          git push origin HEAD:main
