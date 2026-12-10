@@ -84,7 +84,18 @@ The backend owns evidence and validation; Groq supplies classification labels, n
 
 </details>
 
-The embedded screenshots are from earlier automated browser tests using synthetic requests, not design mockups. [Latest browser screenshot gallery (CI artifacts)](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731285#artifacts) includes desktop, tablet, mobile, decision ledger, revision comparison and authenticated dialogs. Artifacts have limited retention. The landing page includes a clearly labeled illustrative preview; the result screenshot shows actual rule-based output.
+The six screenshots are genuine automated browser captures from verified application revision `d262692`, using synthetic requests. The authenticated dialog uses a simulated API fixture; live database acceptance is verified separately. Images are permanently stored in this repository. The landing page includes a clearly labeled illustrative preview; the result screenshot shows actual rule-based output.
+
+<details>
+<summary>Additional product screenshots — decision ledger, revision comparison and workspace dialog</summary>
+
+![Decision ledger and risk explanations](docs/screenshots/decision-ledger.png)
+
+![Source-linked review comparison](docs/screenshots/revision-history.png)
+
+![Authenticated workspace confirmation dialog using synthetic test data](docs/screenshots/authenticated-dialog.png)
+
+</details>
 
 ## Run locally
 
