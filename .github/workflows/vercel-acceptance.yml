@@ -45,7 +45,8 @@ jobs:
             const draft=await response.json();
             assert.ok(draft.confirmedRequirements.length);
             assert.ok(draft.ambiguities.length);
-            await page.getByRole('region',{name:'Review results'}).waitFor({timeout:30000});
+            await page.getByRole('region',{name:'Review results',exact:true}).first().waitFor({timeout:30000});
+            await page.getByRole('navigation',{name:'Review sections'}).waitFor({timeout:30000});
             console.log('PASS: browser generated and displayed source-grounded brief');
           } finally {await browser.close();}
           JS
