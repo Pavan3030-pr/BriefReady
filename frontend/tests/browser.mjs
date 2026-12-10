@@ -336,13 +336,20 @@ try{
   workspace.on('pageerror',e=>errors.push(e.message));
   let stored=null, writes=0, decisions=[];
   const id='11111111-1111-4111-8111-111111111111';
-  let rotations=0;
+  let rotations=0,deletions=0;
   await workspace.route('**/api/v1/accounts/**',async route=>{
     const req=route.request();
     if(new URL(req.url()).pathname.endsWith('/password')){
       assert.equal(req.headers().authorization,'Bearer test-session');
       assert.deepEqual(req.postDataJSON(),{currentPassword:'test-password-123',newPassword:'replacement-password-123'});
       rotations++;
+      return route.fulfill({status:204});
+    }
+    if(new URL(route.request().url()).pathname.endsWith('/delete')){
+      assert.equal(route.request().headers().authorization,'Bearer test-session');
+      assert.deepEqual(route.request().postDataJSON(),{currentPassword:'replacement-password-123',confirmation:'DELETE'});
+      deletions++;
+      stored=null;
       return route.fulfill({status:204});
     }
     return route.fulfill({json:{token:'test-session'}});
@@ -424,6 +431,22 @@ try{
   await wait(panel.getByRole('button',{name:'Sign in',exact:true}));
   assert.equal(await panel.getByLabel('Password',{exact:true}).inputValue(),'');
   assert.equal(await panel.getByText('Browser project',{exact:true}).count(),0);
+  assert.equal(await panel.getByRole('button',{name:'Account security',exact:true}).count(),0);
+  await panel.getByLabel('Password',{exact:true}).fill('replacement-password-123');
+  await panel.getByRole('button',{name:'Sign in',exact:true}).click();
+  await panel.getByRole('button',{name:'Account security',exact:true}).click();
+  await panel.getByLabel('Password for account deletion',{exact:true}).fill('replacement-password-123');
+  const deleteAccount=panel.getByRole('button',{name:'Permanently delete account',exact:true});
+  await panel.getByLabel('Type DELETE to confirm',{exact:true}).fill('delete');
+  assert.equal(await deleteAccount.isEnabled(),false);
+  assert.equal(deletions,0);
+  await panel.getByLabel('Type DELETE to confirm',{exact:true}).fill('DELETE');
+  await deleteAccount.click();
+  await wait(panel.getByText('Account deleted. Any unsaved editor content remains on this device.',{exact:true}));
+  assert.equal(deletions,1);
+  assert.equal(stored,null);
+  await wait(panel.getByRole('button',{name:'Sign in',exact:true}));
+  assert.equal(await panel.getByLabel('Password',{exact:true}).inputValue(),'');
   assert.equal(await panel.getByRole('button',{name:'Account security',exact:true}).count(),0);
   await workspace.close();
   const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});

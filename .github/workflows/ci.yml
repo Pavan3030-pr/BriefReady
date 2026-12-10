@@ -36,6 +36,14 @@ jobs:
           mkdir -p backend/target/classes/static
           cp -R frontend/dist/. backend/target/classes/static/
           mvn -B -ntp -f backend/pom.xml verify
+      - name: Upload backend test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: briefready-unit-test-reports
+          path: backend/target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Smoke test packaged app
         run: |
           set -eu
@@ -157,3 +165,14 @@ jobs:
           path: reliability-results.json
           if-no-files-found: ignore
           retention-days: 7
+
+  release-gate:
+    runs-on: ubuntu-24.04
+    needs: [verify, container]
+    if: always()
+    steps:
+      - name: Require all application CI jobs to pass
+        env:
+          VERIFY: ${{ needs.verify.result }}
+          CONTAINER: ${{ needs.container.result }}
+        run: test "$VERIFY" = success && test "$CONTAINER" = success
