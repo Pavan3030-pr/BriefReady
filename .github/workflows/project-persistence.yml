@@ -85,3 +85,35 @@ jobs:
           END $$;
           SQL
           rm -f /tmp/briefready-ci.dump
+
+      - name: Build authenticated application
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Package full application
+        run: |
+          cd frontend
+          npm ci --no-audit --no-fund
+          npm run build
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0
+          cd ..
+          mkdir -p backend/target/classes/static
+          cp -R frontend/dist/. backend/target/classes/static/
+          mvn -B -ntp -f backend/pom.xml package -DskipTests
+      - name: Real authenticated browser acceptance
+        env:
+          BRIEFREADY_PROJECTS_ENABLED: 'true'
+          BRIEFREADY_ACCOUNTS_REGISTRATION_ENABLED: 'true'
+          BRIEFREADY_PROJECTS_JDBC_URL: jdbc:postgresql://localhost:5432/briefready_test
+          BRIEFREADY_PROJECTS_USERNAME: briefready_test
+          BRIEFREADY_PROJECTS_PASSWORD: local_ci_only
+        run: |
+          set -eu
+          java -jar backend/target/briefready-0.1.0.jar >/tmp/workspace.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/workspace.log' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/api/v1/health >/dev/null; then break; fi
+            sleep 1
+          done
+          docker run --rm --network host --ipc=host --init --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/frontend:/workspace" -w /workspace mcr.microsoft.com/playwright:v1.55.0-noble node tests/live-workspace.mjs
