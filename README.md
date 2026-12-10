@@ -2,7 +2,7 @@
 
 **Turn ambiguous client requests into evidence-backed, reviewable project briefs.**
 
-[Live application](https://briefready-9t5f.onrender.com/) · [Application CI](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330727077) · [Security checks](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330726998) · [Public release verification](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330727237)
+[Live application](https://briefready-9t5f.onrender.com/) · [Application CI](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731285) · [Security checks](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731258) · [Public release verification](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731174)
 
 Built by **Team TechGaint** for CodeElitePune — Round 2.
 
@@ -22,13 +22,20 @@ BriefReady separates explicit requirements from vague wording, conflicting commi
 
 [Round 2 requirement traceability and judge walkthrough](docs/round-2-compliance.md)
 
+## Judge walkthrough (2 minutes)
+
+1. Open the live application and use the guest workspace — no account required.
+2. Paste the example below, generate a review, and inspect the source-linked conflict and decision ledger.
+3. Add a client clarification, review the findings and export the brief.
+4. Optionally sign in to save revisions and invite a registered reviewer.
+
 ## Architecture
 
 ```mermaid
 flowchart TD
     U["Client request / reviewer"] --> UI["React + TypeScript workspace"]
     UI -->|"HTTPS JSON · explicit AI consent"| API["Spring Boot REST API"]
-    subgraph BE["Java 21 backend · single stateless service"]
+    subgraph BE["Java 21 backend · single application service"]
         API --> G["Request validation · rate and concurrency limits"]
         G --> S["Source segmentation · exact quote offsets"]
         S --> R["Deterministic requirement and conflict rules"]
@@ -45,6 +52,8 @@ flowchart TD
         D --> B["Structured brief + evidence + questions"]
     end
     B --> UI
+    API --> A["Account and project authorization"]
+    A --> DB[("PostgreSQL · projects, revisions, sessions, reviewer decisions")]
     UI --> X["Human review · checklist · local exports"]
 ```
 
@@ -75,7 +84,7 @@ The backend owns evidence and validation; Groq supplies classification labels, n
 
 </details>
 
-Screenshots are from earlier automated browser tests using synthetic requests, not design mockups. The landing page includes a clearly labeled illustrative preview; the result screenshot shows actual rule-based output.
+The embedded screenshots are from earlier automated browser tests using synthetic requests, not design mockups. [Latest browser screenshot gallery (CI artifacts)](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731285#artifacts) includes desktop, tablet, mobile, decision ledger, revision comparison and authenticated dialogs. Artifacts have limited retention. The landing page includes a clearly labeled illustrative preview; the result screenshot shows actual rule-based output.
 
 ## Run locally
 
@@ -127,13 +136,21 @@ Returns original request, confirmed requirements, ambiguities, conflicts, decisi
 
 ## Authenticated workspace
 
-Enable optional persistence with `BRIEFREADY_PROJECTS_ENABLED=true`, `BRIEFREADY_PROJECTS_JDBC_URL`, `BRIEFREADY_PROJECTS_USERNAME` and `BRIEFREADY_PROJECTS_PASSWORD` in the backend environment. Set `BRIEFREADY_ACCOUNTS_REGISTRATION_ENABLED=true` to allow registration. Never commit credentials. The production deployment uses a dedicated `briefready` schema in a shared PostgreSQL database; schema separation is not separate credential isolation. The current free database expires December 21, 2026; migrate or renew before expiration. Account recovery and email verification are not provided.
+Enable optional persistence with `BRIEFREADY_PROJECTS_ENABLED=true`, `BRIEFREADY_PROJECTS_JDBC_URL`, `BRIEFREADY_PROJECTS_USERNAME` and `BRIEFREADY_PROJECTS_PASSWORD` in the backend environment. Set `BRIEFREADY_ACCOUNTS_REGISTRATION_ENABLED=true` to allow registration. Never commit credentials. The production deployment uses a dedicated `briefready` schema in a shared PostgreSQL database; schema separation is not separate credential isolation. The current free database expires December 21, 2026; migrate or renew before expiration. Password rotation revokes existing sessions; permanent account deletion removes owned projects and account access. Account recovery and email verification are not provided.
 
-Owners can save, archive, restore and delete projects, inspect revision history and invite registered reviewers. Reviewers can submit revision-specific decisions without owner edit permissions. [Live workspace acceptance evidence](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330727237) covers authenticated CRUD, stale writes, cross-account isolation, reviewer approvals and revocation.
+Owners can save, archive, restore and delete projects, inspect revision history and invite registered reviewers. Reviewers can submit revision-specific decisions without owner edit permissions. [Live workspace acceptance evidence](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731174) covers authenticated CRUD, stale writes, cross-account isolation, reviewer approvals, revocation, permanent account deletion and deleted-account login rejection.
 
 ## Verification
 
-Verified deployed application revision: [`3d13537`](https://github.com/Pavan3030-pr/BriefReady/commit/3d135375bcc8afb2d8157462a7314713966eadc1) · December 9, 2026. Production acceptance evidence: [run 48330727237](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48330727237).
+| Latest release gate | Evidence |
+| --- | --- |
+| Application, browser and container CI | [Passed](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731285) |
+| Configured security checks | [Passed](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731258) |
+| PostgreSQL integration and authenticated performance | [Passed](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731267) |
+| Production acceptance and live AI | [Passed](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731174) |
+
+
+Verified deployed application revision: [`d262692`](https://github.com/Pavan3030-pr/BriefReady/commit/d262692e96d89f49b80bf52026c92c9556c8c26a) · December 10, 2026. All four workflows passed for this revision. Production acceptance evidence: [run 48455731174](https://github.com/Pavan3030-pr/BriefReady/actions/runs/48455731174).
 
 The numerical benchmarks below are historical measurements from the earlier release, not fresh measurements of the current revision.
 
