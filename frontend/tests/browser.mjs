@@ -336,7 +336,17 @@ try{
   workspace.on('pageerror',e=>errors.push(e.message));
   let stored=null, writes=0, decisions=[];
   const id='11111111-1111-4111-8111-111111111111';
-  await workspace.route('**/api/v1/accounts/**',route=>route.fulfill({json:{token:'test-session'}}));
+  let rotations=0;
+  await workspace.route('**/api/v1/accounts/**',async route=>{
+    const req=route.request();
+    if(new URL(req.url()).pathname.endsWith('/password')){
+      assert.equal(req.headers().authorization,'Bearer test-session');
+      assert.deepEqual(req.postDataJSON(),{currentPassword:'test-password-123',newPassword:'replacement-password-123'});
+      rotations++;
+      return route.fulfill({status:204});
+    }
+    return route.fulfill({json:{token:'test-session'}});
+  });
   await workspace.route(/\/api\/v1\/projects(?:[/?]|$)/,async route=>{
     const req=route.request(),url=new URL(req.url()),method=req.method(),suffix=url.pathname.split('/projects')[1];
     assert.equal(req.headers().authorization,'Bearer test-session');
@@ -400,6 +410,21 @@ try{
     assert.equal(stored.name,'Browser project');
   }
 
+  await panel.getByRole('button',{name:'Account security',exact:true}).click();
+  await panel.getByLabel('Current password',{exact:true}).fill('test-password-123');
+  await panel.getByLabel('New password',{exact:true}).fill('replacement-password-123');
+  await panel.getByLabel('Confirm new password',{exact:true}).fill('mismatch-password-123');
+  const rotate=panel.getByRole('button',{name:'Change password',exact:true});
+  assert.equal(await rotate.isEnabled(),false);
+  assert.equal(rotations,0);
+  await panel.getByLabel('Confirm new password',{exact:true}).fill('replacement-password-123');
+  await rotate.click();
+  await wait(panel.getByText('Password changed. Sign in with your new password.',{exact:true}));
+  assert.equal(rotations,1);
+  await wait(panel.getByRole('button',{name:'Sign in',exact:true}));
+  assert.equal(await panel.getByLabel('Password',{exact:true}).inputValue(),'');
+  assert.equal(await panel.getByText('Browser project',{exact:true}).count(),0);
+  assert.equal(await panel.getByRole('button',{name:'Account security',exact:true}).count(),0);
   await workspace.close();
   const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const m=await mobile.newPage();
