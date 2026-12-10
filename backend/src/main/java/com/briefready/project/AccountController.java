@@ -28,6 +28,12 @@ public class AccountController {
   if(!capacity.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
   try{return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("token",accounts.login(c.email(),c.password())));}finally{capacity.release();}
  }
+ public record PasswordChange(String currentPassword,String newPassword){}
+ @PostMapping("/password") @ResponseStatus(HttpStatus.NO_CONTENT)
+ public void changePassword(@RequestHeader(value="Authorization",required=false) String header,@RequestBody PasswordChange change)throws SQLException{
+  if(!capacity.tryAcquire())throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+  try{accounts.changePassword(WorkspaceAuthorization.token(header),change.currentPassword(),change.newPassword());}finally{capacity.release();}
+ }
  @PostMapping("/logout") @ResponseStatus(HttpStatus.NO_CONTENT)
  public void logout(@RequestHeader(value="Authorization",required=false) String header)throws SQLException{accounts.logout(WorkspaceAuthorization.token(header));}
 }

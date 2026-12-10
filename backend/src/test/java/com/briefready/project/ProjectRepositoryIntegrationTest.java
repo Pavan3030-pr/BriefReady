@@ -35,6 +35,15 @@ class ProjectRepositoryIntegrationTest {
   String token=accounts.login(email,"integration-password-123");
   UUID account=accounts.authenticate(token);
   assertNotNull(account);
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.changePassword(token,"incorrect-password-123","replacement-password-123"));
+  assertEquals(account,accounts.authenticate(token));
+  accounts.changePassword(token,"integration-password-123","replacement-password-123");
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.authenticate(token));
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.login(email,"integration-password-123"));
+  String replacementToken=accounts.login(email,"replacement-password-123");
+  assertEquals(account,accounts.authenticate(replacementToken));
+  accounts.logout(replacementToken);
+  assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.authenticate(replacementToken));
   accounts.logout(token);
   assertThrows(org.springframework.web.server.ResponseStatusException.class,()->accounts.authenticate(token));
   try(var c=ds.getConnection();var q=c.prepareStatement("DELETE FROM briefready_accounts WHERE id=?")){q.setObject(1,account);q.executeUpdate();}

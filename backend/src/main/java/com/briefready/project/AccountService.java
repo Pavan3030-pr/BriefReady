@@ -51,6 +51,26 @@ public final class AccountService {
    s.setBytes(1,digest(token));try(var r=s.executeQuery()){if(r.next())return r.getObject(1,UUID.class);}
   }throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
  }
+ public void changePassword(String token,String current,String replacement)throws SQLException{
+  password(current);password(replacement);
+  if(current.equals(replacement))throw new IllegalArgumentException();
+  UUID id=authenticate(token);
+  try(var c=ds.getConnection()){
+   c.setAutoCommit(false);
+   try{
+    try(var q=c.prepareStatement("SELECT a.salt,a.password_hash FROM briefready_accounts a JOIN briefready_sessions s ON s.account_id=a.id WHERE a.id=? AND s.token_hash=? AND s.expires_at>now() FOR UPDATE OF a")){
+     q.setObject(1,id);q.setBytes(2,digest(token));
+     try(var r=q.executeQuery()){if(!r.next()||!MessageDigest.isEqual(hash(current,r.getBytes(1)),r.getBytes(2)))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);}
+    }
+    byte[] salt=random(16);
+    try(var q=c.prepareStatement("UPDATE briefready_accounts SET salt=?,password_hash=?,failures=0,locked_until=NULL WHERE id=?")){
+     q.setBytes(1,salt);q.setBytes(2,hash(replacement,salt));q.setObject(3,id);q.executeUpdate();
+    }
+    try(var q=c.prepareStatement("DELETE FROM briefready_sessions WHERE account_id=?")){q.setObject(1,id);q.executeUpdate();}
+    c.commit();
+   }catch(SQLException|RuntimeException e){c.rollback();throw e;}
+  }
+ }
  public void logout(String token)throws SQLException{
   if(token==null||token.length()!=43)return;
   try(var c=ds.getConnection();var s=c.prepareStatement("DELETE FROM briefready_sessions WHERE token_hash=?")){s.setBytes(1,digest(token));s.executeUpdate();}
