@@ -122,11 +122,13 @@ jobs:
                   if project: call("DELETE","/projects/"+project["id"]+"?version="+str(project["version"]),token=token,expected=204)
               finally:
                   try:
-                      call("POST","/accounts/logout",token=reviewer_token,expected=204)
+                      call("POST","/accounts/delete",{"currentPassword":reviewer["password"],"confirmation":"DELETE"},reviewer_token,204)
                   finally:
-                      call("POST","/accounts/logout",token=token,expected=204)
+                      call("POST","/accounts/delete",{"currentPassword":credentials["password"],"confirmation":"DELETE"},token,204)
           call("GET","/projects",token=token,expected=401)
-          print("PASS: project cleanup and session revocation")
+          call("POST","/accounts/login",credentials,expected=401)
+          call("POST","/accounts/login",reviewer,expected=401)
+          print("PASS: project cleanup, account deletion and session revocation")
           PY
       - name: Verify live AI on synthetic cases
         run: python3 scripts/evaluate_briefs.py "$BRIEFREADY_URL" --live-ai --output live-evaluation-results.json
